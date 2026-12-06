@@ -7,6 +7,9 @@ import { U, empilhar, paginaEm, zoomEm, limitarZoom } from './lib/geom.mjs';
 
 const BASE = new URL('./vendor/pdfjs/', import.meta.url).href;
 pdfjs.GlobalWorkerOptions.workerSrc = `${BASE}pdf.worker.min.mjs`;
+// As páginas são desenhadas num worker próprio (OffscreenCanvas): a tela não perde quadros enquanto
+// uma folha nova é desenhada no meio da rolagem. Se o worker falhar, o pdf.js desenha aqui mesmo.
+pdfjs.GlobalWorkerOptions.rendererSrc = `${BASE}pdf.renderer.min.mjs`;
 
 const MAX_PIXELS = 16e6; // por página desenhada (a imagem não passa disso, mesmo com muito zoom)
 const GAP = 28; // espaço entre as páginas, em px do mundo
@@ -78,6 +81,7 @@ export function criarMesa({ mesa, mundo, folhas, limitesExtras = () => null, onV
       };
     });
     folhas.replaceChildren(...pags.map((p) => p.el));
+    zCamada = 0;
     return true;
   }
 
@@ -95,19 +99,29 @@ export function criarMesa({ mesa, mundo, folhas, limitesExtras = () => null, onV
   }
 
   // ---------- vista ----------
+  // O mundo é uma camada própria da placa de vídeo (will-change): rolar só a desloca, sem redesenhar
+  // nada. Depois de um zoom ela é refeita uma vez, na escala nova (senão ficaria esticada).
+  // A grade de pontos da mesa também é uma camada que só desliza (só se redesenha quando o zoom muda).
+  const grade = document.createElement('div');
+  grade.className = 'grade';
+  mesa.prepend(grade);
+  let gradeTam = 0;
   let tMovendo = null;
   let quadro = null;
+  let zCamada = 1; // zoom em que a camada do mundo foi desenhada (0: refazer na próxima parada)
+  let ultimoTransform = '';
   function aplicar({ semLimite = false } = {}) {
     if (!semLimite) limitar();
-    mundo.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.z})`;
-    mundo.classList.add('movendo');
+    // Sempre em pixels inteiros da tela: rolando, cada folha continua no mesmo ponto do pixel (nítida,
+    // e sem precisar realinhar nada a cada quadro).
+    const r = dpr();
+    v.x = Math.round(v.x * r) / r;
+    v.y = Math.round(v.y * r) / r;
+    const t = `translate(${v.x}px, ${v.y}px) scale(${v.z})`;
+    if (t !== ultimoTransform) { mundo.style.transform = t; ultimoTransform = t; }
     clearTimeout(tMovendo);
-    tMovendo = setTimeout(() => { mundo.classList.remove('movendo'); atualizar(); }, 180);
-    let grade = 28 * v.z;
-    while (grade < 14) grade *= 4;
-    mesa.style.setProperty('--grade', `${grade}px`);
-    mesa.style.setProperty('--gx', `${v.x % grade}px`);
-    mesa.style.setProperty('--gy', `${v.y % grade}px`);
+    tMovendo = setTimeout(parou, 180);
+    moverGrade();
     if (!quadro) {
       quadro = requestAnimationFrame(() => {
         quadro = null;
@@ -116,6 +130,26 @@ export function criarMesa({ mesa, mundo, folhas, limitesExtras = () => null, onV
         onVista(v);
       });
     }
+  }
+  function parou() {
+    if (Math.abs(v.z / zCamada - 1) > 1e-4) {
+      mundo.classList.add('refazer');
+      requestAnimationFrame(() => requestAnimationFrame(() => mundo.classList.remove('refazer')));
+    }
+    zCamada = v.z;
+    atualizar();
+  }
+  function moverGrade() {
+    let g = 28 * v.z;
+    while (g < 14) g *= 4;
+    if (Math.abs(g - gradeTam) > 1e-3) {
+      gradeTam = g;
+      Object.assign(grade.style, { backgroundSize: `${g}px ${g}px`, width: `${W + 2 * g}px`, height: `${H + 2 * g}px` });
+    }
+    const r = dpr();
+    const gx = Math.round((((v.x % g) + g) % g - g) * r) / r;
+    const gy = Math.round((((v.y % g) + g) % g - g) * r) / r;
+    grade.style.transform = `translate(${gx}px, ${gy}px)`;
   }
 
   // A mesa não deixa o PDF (e as notas) sumirem de vez: sempre sobra um pedaço na tela.
@@ -139,35 +173,54 @@ export function criarMesa({ mesa, mundo, folhas, limitesExtras = () => null, onV
     return alvo;
   }
 
-  // Rolagem suave (roda do mouse, teclas): anda até o alvo em alguns quadros.
-  let alvoRolagem = null;
-  let animando = false;
+  // Rolagem suave (roda do mouse, teclas): cada passo vai do ponto atual ao alvo numa curva curta que
+  // freia no fim (sem deslizar depois que a roda para). Medida no relógio, não em quadros: anda igual
+  // num monitor de 60 ou de 144 Hz, e um quadro perdido não atrasa o caminho.
+  const DUR_RODA = 230; // ms por "clique" da roda (ou seta do teclado)
+  const DUR_FINO = 110; // touchpad e rodas de passo miúdo: quase direto
+  const DUR_SALTO = 300; // uma tela inteira (espaço, Page Down)
+  let rol = null; // { de, ate, t0, ms }
+  let exato = null; // posição sem arredondar (a vista vai arredondada ao pixel da tela)
+  let rafRol = null;
+  let ultimoQuadro = 1000 / 60;
+  const freia = (s) => 1 - (1 - s) ** 3;
   function rolar(dx, dy, suave = true) {
     if (!suave) {
-      alvoRolagem = null;
+      pararRolagem();
       v.x += dx;
       v.y += dy;
       aplicar();
       return;
     }
-    const base = alvoRolagem || { x: v.x, y: v.y, z: v.z };
-    alvoRolagem = limitar({ x: base.x + dx, y: base.y + dy, z: v.z });
-    if (!animando) { animando = true; requestAnimationFrame(passo); }
+    const de = rol ? { ...exato } : { x: v.x, y: v.y };
+    const base = rol ? rol.ate : de;
+    const ate = limitar({ x: base.x + dx, y: base.y + dy, z: v.z });
+    const d = Math.max(Math.abs(ate.x - de.x), Math.abs(ate.y - de.y));
+    const passoMiudo = Math.max(Math.abs(dx), Math.abs(dy)) < 40;
+    rol = { de, ate, t0: null, ms: passoMiudo ? DUR_FINO : d > 500 ? DUR_SALTO : DUR_RODA, tAnt: rol?.tAnt ?? null };
+    exato = de;
+    if (!rafRol) rafRol = requestAnimationFrame(passo);
   }
-  function passo() {
-    if (!alvoRolagem) { animando = false; return; }
-    const k = 0.3;
-    v.x += (alvoRolagem.x - v.x) * k;
-    v.y += (alvoRolagem.y - v.y) * k;
-    if (Math.abs(alvoRolagem.x - v.x) < 0.5 && Math.abs(alvoRolagem.y - v.y) < 0.5) {
-      v.x = alvoRolagem.x;
-      v.y = alvoRolagem.y;
-      alvoRolagem = null;
-    }
+  function passo(t) {
+    rafRol = null;
+    if (!rol) return;
+    if (rol.tAnt !== null) ultimoQuadro = Math.min(34, Math.max(4, t - rol.tAnt));
+    rol.tAnt = t;
+    // O primeiro quadro já mostra um quadro de caminho (a roda responde na hora).
+    if (rol.t0 === null) rol.t0 = t - ultimoQuadro;
+    const s = Math.min(1, (t - rol.t0) / rol.ms);
+    const k = freia(s);
+    exato = { x: rol.de.x + (rol.ate.x - rol.de.x) * k, y: rol.de.y + (rol.ate.y - rol.de.y) * k };
+    v.x = exato.x;
+    v.y = exato.y;
+    if (s >= 1) rol = null;
     aplicar();
-    requestAnimationFrame(passo);
+    if (rol) rafRol = requestAnimationFrame(passo);
   }
-  const pararRolagem = () => { alvoRolagem = null; };
+  function pararRolagem() {
+    rol = null;
+    if (rafRol) { cancelAnimationFrame(rafRol); rafRol = null; }
+  }
 
   function zoom(z, ponto = { x: W / 2, y: H / 2 }) {
     pararRolagem();
@@ -276,6 +329,10 @@ export function criarMesa({ mesa, mundo, folhas, limitesExtras = () => null, onV
     const sy = (v.y + p.y * v.z) * r;
     const dx = (Math.round(sx) - sx) / r / v.z;
     const dy = (Math.round(sy) - sy) / r / v.z;
+    // Rolando (só translação, em pixels inteiros) nada muda: não mexe no estilo à toa.
+    const a = p.alinho;
+    if (a && a.c === c && a.k === k && Math.abs(a.dx - dx) < 1e-4 && Math.abs(a.dy - dy) < 1e-4) return;
+    p.alinho = { c, k, dx, dy };
     c.style.transform = `translate(${dx}px, ${dy}px) scale(${k})`;
     c.classList.toggle('nitida', Math.abs((v.z * r * k) - 1) < 0.001);
   }
@@ -285,7 +342,8 @@ export function criarMesa({ mesa, mundo, folhas, limitesExtras = () => null, onV
 
   function atualizar({ rapido = false } = {}) {
     if (!pags.length) return;
-    const perto = visiveis(0.6);
+    // Parado, já prepara a tela seguinte (a rolagem encontra as folhas prontas).
+    const perto = visiveis(rapido ? 0.6 : 1);
     const ver = new Set(perto);
     for (const p of perto) {
       const s = desejada(p);
@@ -293,7 +351,8 @@ export function criarMesa({ mesa, mundo, folhas, limitesExtras = () => null, onV
       // no zoom exato (uma folha esticada, mesmo pouco, fica borrada).
       const precisa = !p.canvas || (!rapido && Math.abs(p.escala / s - 1) > 0.005);
       if (precisa && !p.tarefa) fila.add(p);
-      if (!p.texto) desenharTexto(p);
+      // A camada de texto (selecionar, grifar, links) espera a mesa parar: montá-la custa quadros.
+      if (!p.texto && !rapido) desenharTexto(p);
     }
     // Longe da tela: solta a imagem e a camada de texto (voltam quando a página chegar perto).
     const longe = new Set(visiveis(3));
@@ -540,6 +599,7 @@ export function criarMesa({ mesa, mundo, folhas, limitesExtras = () => null, onV
     rolar(-dx, -dy, Math.abs(dy) >= 40 || Math.abs(dx) >= 40);
   }, { passive: false });
 
+  moverGrade();
   new ResizeObserver(() => {
     const nW = mesa.clientWidth;
     const nH = mesa.clientHeight;
@@ -549,7 +609,9 @@ export function criarMesa({ mesa, mundo, folhas, limitesExtras = () => null, onV
     v.y += (nH - H) / 2;
     W = nW;
     H = nH;
+    gradeTam = 0;
     if (pags.length) aplicar();
+    else moverGrade();
   }).observe(mesa);
 
   return {

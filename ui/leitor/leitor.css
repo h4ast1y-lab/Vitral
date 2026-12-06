@@ -9,9 +9,6 @@
   --vidro: color-mix(in srgb, var(--card) 82%, transparent);
   --vidro-borda: color-mix(in srgb, var(--card-text) 12%, transparent);
   --sombra: 0 10px 34px rgba(0, 0, 0, .32), 0 2px 8px rgba(0, 0, 0, .18);
-  --grade: 28px;
-  --gx: 0px;
-  --gy: 0px;
   font-family: var(--fonte);
 }
 body {
@@ -23,16 +20,21 @@ body {
 /* ---------- mesa ---------- */
 .mesa {
   position: fixed; inset: 0; overflow: hidden; outline: none; cursor: default;
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--frame-text) 13%, transparent) 1px, transparent 1.4px);
-  background-size: var(--grade) var(--grade);
-  background-position: var(--gx) var(--gy);
   touch-action: none;
+}
+/* A grade de pontos: camada própria que só desliza com a mesa (mesa.mjs, moverGrade). */
+.mesa > .grade {
+  position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--frame-text) 13%, transparent) 1px, transparent 1.4px);
+  background-size: 28px 28px;
 }
 .mesa.arrastando, .mesa.arrastando * { cursor: grabbing !important; }
 .mesa.mao, .mesa.espaco { cursor: grab; }
 .mesa.mao .textLayer, .mesa.espaco .textLayer { pointer-events: none; }
 .mundo { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.mundo.movendo { will-change: transform; }
+/* Camada própria: rolar só a desloca. "refazer" a solta por um quadro, para redesenhar depois de um zoom. */
+.mundo { will-change: transform; }
+.mundo.refazer { will-change: auto; }
 .folhas, .notas { position: absolute; left: 0; top: 0; }
 
 .pagina {
@@ -83,6 +85,8 @@ body.noite .pagina canvas.folha { filter: invert(.92) hue-rotate(180deg); }
 /* Grifos e achados da busca: entre a folha e o texto. */
 /* A camada inteira se mistura com a folha (multiply): o texto preto continua preto sob o grifo. */
 .grifos, .achados { position: absolute; inset: 0; pointer-events: none; z-index: 1; mix-blend-mode: multiply; }
+/* Vazias, nem entram na mistura de cores (cada uma custaria uma camada extra por página). */
+.grifos:empty, .achados:empty { display: none; }
 body.noite .grifos, body.noite .achados { mix-blend-mode: screen; }
 .grifo { position: absolute; border-radius: 2px; background: color-mix(in srgb, var(--c) 72%, transparent); }
 .grifo.sublinhado, .grifo.riscado { background: none; }
