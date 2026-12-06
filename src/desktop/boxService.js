@@ -48,6 +48,7 @@ function createBoxService({ dirs, file, onChange = () => {} }) {
   }
 
   // op: { type: 'move', itemId, toBoxId, index } | { type: 'toggle', id } |
+  //     { type: 'sort', id, by } | { type: 'collapseAll', collapsed } |
   //     { type: 'create', name } | { type: 'rename', id, name } | { type: 'delete', id }
   function update(op) {
     switch (op?.type) {
@@ -56,6 +57,10 @@ function createBoxService({ dirs, file, onChange = () => {} }) {
         return commit(boxes.moveItem(state, op.itemId, op.toBoxId, op.index));
       case 'toggle':
         return commit(boxes.toggleBox(state, op.id));
+      case 'sort':
+        return commit(boxes.setSort(state, op.id, op.by));
+      case 'collapseAll':
+        return commit(boxes.setAllCollapsed(state, op.collapsed));
       case 'create':
         return commit(boxes.createBox(state, op.name).state);
       case 'rename':

@@ -28,6 +28,8 @@ if (location.protocol === 'vitral:' && location.pathname.startsWith('/desktop/')
       openItem: (id) => ipcRenderer.invoke('boxes:open', id),
       itemMenu: (id) => ipcRenderer.invoke('boxes:itemMenu', id),
       boxMenu: (id) => ipcRenderer.invoke('boxes:boxMenu', id),
+      focusBox: (id, on) => ipcRenderer.invoke('boxes:focus', id, on),
+      onBoxSearch: (fn) => ipcRenderer.on('boxes:search', (_e, id) => fn(id)),
       onProfile: (fn) => ipcRenderer.on('desktop:profile', (_e, p) => fn(p)),
       openProfile: () => ipcRenderer.invoke('desktop:openProfile'),
       openReader: () => ipcRenderer.invoke('leitor:open'),

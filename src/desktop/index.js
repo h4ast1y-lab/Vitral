@@ -43,7 +43,7 @@ function boxesPayload() {
   for (const b of state.boxes) {
     for (const id of b.items) {
       const it = boxes.item(id);
-      if (it) items[id] = { id, name: it.name, kind: it.kind };
+      if (it) items[id] = { id, name: it.name, kind: it.kind, mtime: it.mtime || 0 };
     }
   }
   return { boxes: state.boxes, items, cards: boxCards, cell: boxCell(iconSize) };
@@ -115,6 +115,22 @@ async function setProfile(p) {
 }
 
 // Agenda (calendário grande): o palco vem para a frente ao abrir e volta para o lugar ao fechar.
+// Busca nas caixas: a caixa onde se digita vem para a frente e recebe o teclado enquanto durar.
+function focusBox(id, on) {
+  const name = `caixa:${id}`;
+  const win = surface.windowOf(name);
+  if (!win) return false;
+  if (on) {
+    win.setFocusable(true);
+    return surface.raise(name);
+  }
+  surface.lower(name);
+  if (!win.isDestroyed()) win.setFocusable(false);
+  return true;
+}
+// O menu da caixa pediu a busca: o anfitrião abre o campo naquela caixa.
+const startBoxSearch = (id) => send('boxes:search', id);
+
 const raiseStage = () => surface.raise('Palco');
 const lowerStage = () => surface.lower('Palco');
 
@@ -188,6 +204,6 @@ const getBoxes = () => (boxes && layout && theme ? boxesPayload() : null);
 
 module.exports = {
   startDesktop, applyDesktopTheme, isHost, currentTheme, getLayout, send, boxService, getBoxes,
-  setBoxesEnabled, setProfile, raiseStage, lowerStage, listScreens, systemNow,
+  setBoxesEnabled, setProfile, raiseStage, lowerStage, focusBox, startBoxSearch, listScreens, systemNow,
   stopSystem: () => { system.stop(); procs.watch(false); }, watchProcs: procs.watch, killProcess: procs.kill,
 };

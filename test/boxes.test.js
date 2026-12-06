@@ -149,3 +149,37 @@ test('load sem Novos acrescenta Novos', () => {
   fs.writeFileSync(f, JSON.stringify({ boxes: [{ id: 'jogos', name: 'Jogos', collapsed: false, items: ['a'] }] }));
   assert.deepEqual(store.load(f).boxes.map((b) => b.id), ['novos', 'jogos']);
 });
+
+test('ordem da caixa: guarda só o que não é manual e ignora valor estranho', () => {
+  const { setSort } = require('../src/desktop/boxes');
+  const s = state([['novos', []], ['jogos', ['a', 'b']]]);
+  const n = setSort(s, 'jogos', 'nome');
+  assert.equal(n.boxes[1].sort, 'nome');
+  assert.deepEqual(n.boxes[1].items, ['a', 'b']);
+  assert.equal(s.boxes[1].sort, undefined);
+  assert.equal(setSort(n, 'jogos', 'nome'), n);
+  assert.equal(setSort(n, 'jogos', 'cor'), n);
+  assert.equal(setSort(n, 'nada', 'data'), n);
+  assert.equal('sort' in setSort(n, 'jogos', 'manual').boxes[1], false);
+});
+
+test('recolher e abrir todas', () => {
+  const { setAllCollapsed } = require('../src/desktop/boxes');
+  const s = state([['novos', []], ['jogos', ['a']]]);
+  const r = setAllCollapsed(s, true);
+  assert.deepEqual(r.boxes.map((b) => b.collapsed), [true, true]);
+  assert.equal(setAllCollapsed(r, true), r);
+  assert.deepEqual(setAllCollapsed(r, false).boxes.map((b) => b.collapsed), [false, false]);
+});
+
+test('arquivo guarda a ordem válida e descarta a inválida', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'caixas-'));
+  const f = path.join(dir, 'boxes.json');
+  fs.writeFileSync(f, JSON.stringify({ boxes: [
+    { id: 'novos', name: 'Novos', items: [], sort: 'data' },
+    { id: 'jogos', name: 'Jogos', items: ['a'], sort: 'cor' },
+  ] }));
+  const s = store.load(f);
+  assert.equal(s.boxes[0].sort, 'data');
+  assert.equal('sort' in s.boxes[1], false);
+});

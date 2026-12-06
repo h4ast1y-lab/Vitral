@@ -6,7 +6,9 @@ const { Menu, dialog, shell } = require('electron');
 const surface = require('../desktop/surface');
 const { NOVOS_ID } = require('../desktop/boxes');
 
-function createBoxActions({ boxService, openBoxesTab }) {
+const SORT_LABELS = { manual: 'Como arrumei', nome: 'Nome', tipo: 'Tipo', data: 'Data de modificação' };
+
+function createBoxActions({ boxService, openBoxesTab, startSearch = () => {} }) {
   const itemOf = (id) => boxService()?.item(id);
 
   function open(item) {
@@ -45,7 +47,23 @@ function createBoxActions({ boxService, openBoxesTab }) {
   }
 
   function boxMenu(id) {
+    const svc = boxService();
+    const box = svc?.state().boxes.find((b) => b.id === id);
+    if (!svc || !box) return;
+    const sort = box.sort || 'manual';
+    const all = svc.state().boxes;
     Menu.buildFromTemplate([
+      { label: 'Buscar…', click: () => startSearch(id) },
+      {
+        label: 'Ordenar por',
+        submenu: Object.entries(SORT_LABELS).map(([by, label]) => ({
+          label, type: 'radio', checked: sort === by, click: () => svc.update({ type: 'sort', id, by }),
+        })),
+      },
+      { type: 'separator' },
+      { label: 'Recolher todas', enabled: all.some((b) => !b.collapsed), click: () => svc.update({ type: 'collapseAll', collapsed: true }) },
+      { label: 'Abrir todas', enabled: all.some((b) => b.collapsed), click: () => svc.update({ type: 'collapseAll', collapsed: false }) },
+      { type: 'separator' },
       { label: 'Renomear…', click: () => openBoxesTab('rename', id) },
       { label: 'Nova caixa…', click: () => openBoxesTab('create', id) },
       { type: 'separator' },
