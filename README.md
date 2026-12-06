@@ -85,6 +85,7 @@ A 2ª imagem da galeria abre o **Leitor do Vitral** (dá para trocar a função 
 - **Escrever na margem**: puxe o botão **Nota** da bolha até a mesa e solte; nasce um bloquinho de texto ligado ao trecho por uma seta. N faz isso direto, duplo clique na mesa cria uma nota solta e Alt + arrastar numa página puxa uma seta de qualquer ponto. A alça da nota liga uma nota a outra.
 - **Painel** (F9): sumário do PDF, miniaturas das páginas e lista das anotações, com filtro por cor.
 - **Procurar** (Ctrl+F) sem ligar para acentos; **cor da página** normal, sépia ou noite; **modo foco** (F11); **Estante** com os PDFs recentes, que reabrem onde você parou.
+- **Coleções** na Estante (ex.: "Latim"): crie, renomeie e apague; ponha PDFs arrastando do computador, pelo botão "Pôr PDFs…", pelo botão de pasta de cada livro ou arrastando o livro até a coleção. Um PDF pode estar em várias coleções, e os arquivos nunca saem do lugar: só a organização fica no Vitral.
 - O PDF original nunca é alterado. **Exportar** gera uma cópia em PDF com os grifos, as notas e as setas (a folha cresce para caber as notas da margem) ou as anotações em texto (.md).
 - Feito com o [pdf.js](https://mozilla.github.io/pdf.js/) (Apache 2.0) e o [pdf-lib](https://pdf-lib.js.org/) (MIT); versões e licenças em `ui/leitor/vendor/LEIAME.md`.
 
@@ -135,7 +136,7 @@ Com "Efeitos de transparência" desligado nas Configurações do Windows (ou no 
 | Navegador | `%APPDATA%\vitral\navegador.json` (opções) e `%APPDATA%\vitral\librewolf\` (perfil e LibreWolf portátil) |
 | Caixas e posição de cada ícone | `%APPDATA%\vitral\boxes.json` |
 | Tarefas, lembretes e notas | `%APPDATA%\vitral\agenda.json` |
-| Leitor de PDF | `%APPDATA%\vitral\leitor\leitor.json` (estante) e `%APPDATA%\vitral\leitor\anotacoes\` (um arquivo por PDF) |
+| Leitor de PDF | `%APPDATA%\vitral\leitor\leitor.json` (estante e coleções), `capas.json` (capas da estante) e `anotacoes\` (um arquivo por PDF), tudo em `%APPDATA%\vitral\leitor\` |
 | Foto do perfil | `%APPDATA%\vitral\perfil\` (o nome fica em `settings.json`) |
 | Ícones de sites baixados | `%APPDATA%\vitral\icon-cache\` |
 | Prévias dos vídeos e imagens do computador | `%APPDATA%\vitral\icon-cache\wallpapers\` (um JPG por arquivo; pode apagar, elas são refeitas) |
@@ -161,7 +162,7 @@ Processo principal (Node/Electron):
 - `src/profile.js`: nome e foto do perfil; `src/agenda.js`: tarefas, lembretes e notas (repetições, avisos)
 - `src/desktop/`: a área de trabalho: cartões de vidro (`surface`, `glass`), geometria (`layout`, que reexporta `ui/desktopLayout.js`), caixas (`boxes`, `boxStore`, `boxService`, `items`, `itemIcons`, `iconPixels`), barra de sites (`siteIcons`), galeria (`gallery`), importação do iTop (`itopImport`) e proteção dos ícones (`iconsGuard`)
 - `src/browser/`: o navegador do Vitral (LibreWolf: achar, baixar, perfil gerado, tema para Brave/Helium)
-- `src/leitor/`: a janela do leitor de PDF, os arquivos que ela pode abrir e a estante (`dados.js`)
+- `src/leitor/`: a janela do leitor de PDF, os arquivos que ela pode abrir, a estante e as coleções (`dados.js`)
 - `src/wallpaperEngine.js` e `src/wallpaperPreview.js`: papéis de parede e as prévias deles; `src/rainmeter.js`: layouts do Rainmeter
 - `src/psLoop.js`: os scripts do PowerShell que ficam rodando (`media.ps1`: o que está tocando; `system.ps1`: desempenho; `procs.ps1`: processos), usados por `media.js`, `system.js` e `procs.js`
 - `src/watchdog.js`: o vigia que devolve os ícones se o Vitral cair; `src/startup.js`: o atalho de início com o Windows e os atalhos "Vitral" do Iniciar e da Área de Trabalho
@@ -173,7 +174,7 @@ Páginas (todas abertas por `vitral://app/`):
 - `ui/index.html`, `ui/app.js`, `ui/style.css`: o editor de temas; `ui/desktopLayout.js` e `ui/boxesView.js`: as contas da área de trabalho, as mesmas no app e na prévia do editor
 - `ui/desktop/`: a janela anfitriã, os widgets e a agenda grande (`agenda.mjs`, `agenda.css`)
 - `ui/navegador/`: a janela "Navegador do Vitral"
-- `ui/leitor/`: o leitor de PDF: `mesa.mjs` (a mesa infinita e as páginas), `anotar.mjs` (grifos, notas e setas), `painel.mjs`, `busca.mjs`, `leitor.mjs` (liga tudo); contas puras em `lib/` (testadas em `test/leitor.test.mjs`); pdf.js e pdf-lib em `vendor/`
+- `ui/leitor/`: o leitor de PDF: `mesa.mjs` (a mesa infinita e as páginas), `anotar.mjs` (grifos, notas e setas), `painel.mjs`, `busca.mjs`, `estante.mjs` (estante e coleções), `leitor.mjs` (liga tudo); contas puras em `lib/` (testadas em `test/leitor.test.mjs`); pdf.js e pdf-lib em `vendor/`
 
 Outros:
 

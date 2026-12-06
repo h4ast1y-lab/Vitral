@@ -25,7 +25,7 @@
     <div class="grupo">
       <span class="pegador" title="Arraste para mover a janela (duplo clique: maximizar)"><span class="logo"></span></span>
       <button class="ico" id="bPainel" data-dica="Painel: sumário, páginas e anotações (F9)"></button>
-      <button class="ico" id="bEstante" data-dica="Estante: PDFs recentes (Ctrl+O)"></button>
+      <button class="ico" id="bEstante" data-dica="Estante: PDFs e coleções (Ctrl+O)"></button>
     </div>
     <div class="titulo" id="titulo">Leitor do Vitral</div>
     <div class="grupo so-doc">
@@ -85,16 +85,19 @@
   <!-- Menus (exportar, cor da página). -->
   <div id="menu" class="menu" hidden></div>
 
-  <!-- Estante: abrir um PDF e os recentes. -->
+  <!-- Estante: abrir um PDF, os recentes e as coleções (estante.mjs). -->
   <section id="estante" class="estante" hidden>
     <div class="estante-caixa">
       <div class="estante-topo">
         <div>
           <h1>Leitor do Vitral</h1>
-          <p class="hint">Abra um PDF ou arraste um para cá. Grifos e notas ficam salvos no Vitral, sem mexer no arquivo.</p>
+          <p class="hint">Abra um PDF ou arraste um para cá. Grifos, notas e coleções ficam salvos no Vitral, sem mexer nos arquivos.</p>
         </div>
         <button class="btn primary" id="bAbrir">Abrir PDF…</button>
       </div>
+      <!-- Coleções: Todos, as do usuário (ex.: Latim) e "Nova coleção"; ordem à direita. -->
+      <nav id="colecoes" class="colecoes" aria-label="Coleções"></nav>
+      <div id="colecaoBarra" class="colecao-barra" hidden></div>
       <div id="recentes" class="recentes"></div>
       <div class="atalhos" id="atalhos"></div>
     </div>

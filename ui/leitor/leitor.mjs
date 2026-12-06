@@ -4,6 +4,7 @@ import { carregarPdf, criarMesa } from './mesa.mjs';
 import { criarAnotar } from './anotar.mjs';
 import { criarPainel } from './painel.mjs';
 import { criarBusca } from './busca.mjs';
+import { criarEstante } from './estante.mjs';
 import { criarHistorico, limpar, vazio } from './lib/modelo.mjs';
 import { notasEmTexto, pdfAnotado } from './lib/exportar.mjs';
 import { icone } from './icones.mjs';
@@ -165,7 +166,7 @@ async function abrirArquivo(arquivo) {
     busca.limpar();
     doc = null;
     if (!(await mesa.abrir(pdf))) return;
-    antigo?.destroy();
+    antigo?.loadingTask.destroy(); // (no pdf.js 6 o documento não tem mais destroy())
     const rotulos = await pdf.getPageLabels().catch(() => null);
     doc = { pdf, fp, arquivo, nome: nomeDe(arquivo), rotulos: Array.isArray(rotulos) ? rotulos : null };
     historico.trocar(limpar(salvo, pdf.numPages));
@@ -183,9 +184,8 @@ async function abrirArquivo(arquivo) {
     vistaMudou();
     $('#mesa').focus({ preventScroll: true });
     // Capa para a estante (só na primeira vez).
-    const ja = recentes.find((r) => r.fp === fp);
     let capa;
-    if (!ja?.capa) {
+    if (!estante.temCapa(fp)) {
       try {
         const c = await mesa.miniatura(0, 150);
         capa = c?.toDataURL('image/jpeg', 0.78);
@@ -193,7 +193,7 @@ async function abrirArquivo(arquivo) {
     }
     await salvarRecente(capa ? { capa } : {});
   } catch (err) {
-    if (pdf && !doc) pdf.destroy();
+    if (pdf && !doc) pdf.loadingTask.destroy();
     const nome = err?.name;
     const msg = nome === 'InvalidPDFException' ? 'Este arquivo não é um PDF válido (ou está corrompido).'
       : nome === 'PasswordException' ? 'Abertura cancelada.'
@@ -219,67 +219,9 @@ async function seguirLink(l) {
 }
 
 // ---------- estante ----------
-let recentes = [];
-function quando(ms) {
-  if (!ms) return '';
-  const dias = Math.floor((Date.now() - ms) / 86400000);
-  if (dias <= 0) return 'hoje';
-  if (dias === 1) return 'ontem';
-  if (dias < 30) return `há ${dias} dias`;
-  const d = new Date(ms);
-  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
-}
-async function mostrarEstante() {
-  recentes = await api.cmd('recentes').catch(() => recentes) || [];
-  desenharEstante();
-  $('#estante').hidden = false;
-  if (!doc) $('#bAbrir').focus();
-}
-function esconderEstante() { $('#estante').hidden = true; }
-function desenharEstante() {
-  const caixa = $('#recentes');
-  if (!recentes.length) {
-    caixa.innerHTML = '<div class="vazio-painel">Nenhum PDF aberto ainda.</div>';
-    return;
-  }
-  caixa.replaceChildren(...recentes.map((r, k) => {
-    const el = document.createElement('div');
-    el.className = `livro${r.existe ? '' : ' sumiu'}${k === 0 && doc?.fp !== r.fp ? ' primeiro' : ''}`;
-    el.title = r.arquivo;
-    const capa = document.createElement('div');
-    capa.className = 'capa';
-    if (r.capa) capa.style.backgroundImage = `url("${r.capa}")`;
-    const barra = document.createElement('div');
-    barra.className = 'barra-lida';
-    const lida = document.createElement('i');
-    lida.style.width = `${Math.round((r.progresso || 0) * 100)}%`;
-    barra.append(lida);
-    capa.append(barra);
-    const nome = document.createElement('div');
-    nome.className = 'nome';
-    nome.textContent = r.nome;
-    const info = document.createElement('div');
-    info.className = 'info';
-    info.textContent = r.existe ? `pág. ${(r.pagina || 0) + 1} de ${r.paginas || '?'} · ${quando(r.aberto)}` : 'arquivo não encontrado';
-    const tirar = document.createElement('button');
-    tirar.className = 'tirar';
-    tirar.innerHTML = icone('fechar', 'width="13" height="13"');
-    tirar.title = 'Tirar da estante (as anotações continuam guardadas)';
-    tirar.addEventListener('click', async (e) => {
-      e.stopPropagation();
-      recentes = await api.cmd('esquecer', r.fp).catch(() => recentes) || [];
-      desenharEstante();
-    });
-    el.append(capa, nome, info, tirar);
-    el.addEventListener('click', () => {
-      if (!r.existe) { aviso(`O arquivo não está mais em ${r.arquivo}. Abra pelo botão "Abrir PDF…" se ele mudou de lugar: as anotações voltam junto.`, true); return; }
-      abrirArquivo(r.arquivo);
-    });
-    return el;
-  }));
-}
-$('#bAbrir').addEventListener('click', escolherArquivo);
-$('#estante').addEventListener('pointerdown', (e) => { if (e.target === $('#estante') && doc) esconderEstante(); });
+const estante = criarEstante({ api, aviso, carregando, abrirMenu: (...a) => abrirMenu(...a), fecharMenu: () => fecharMenu(), abrirArquivo, docAtual: () => doc, erroDe });
+const mostrarEstante = () => estante.mostrar();
+const esconderEstante = () => estante.esconder();
 $('#atalhos').innerHTML = [
   ['Arrastar a mesa', 'arrastar no vazio, Espaço+arrastar ou botão do meio'], ['Zoom', 'Ctrl + roda do mouse'],
   ['Grifar', 'selecione o texto e escolha a cor (1 a 5)'], ['Nota na margem', 'puxe o botão Nota da bolha (ou tecle N)'],
@@ -352,7 +294,7 @@ function alternarPainel() {
   if (dx > 4) mesa.rolar(dx, 0, true);
 }
 $('#bPainel').addEventListener('click', alternarPainel);
-$('#bEstante').addEventListener('click', () => ($('#estante').hidden ? mostrarEstante() : doc && esconderEstante()));
+$('#bEstante').addEventListener('click', () => (!estante.aberta ? mostrarEstante() : doc && esconderEstante()));
 $('#bBusca').addEventListener('click', () => (busca.aberta ? busca.fechar() : busca.abrir()));
 let mao = false;
 function setMao(on) {
@@ -420,19 +362,23 @@ function setLeitura(modo, gravar = true) {
 
 // Menus pequenos (cor da página, exportar).
 const menuEl = $('#menu');
-function abrirMenu(botaoEl, itens) {
+// alvo: o botão do menu, ou um retângulo { left, right, width, bottom } (clique com o botão direito).
+function abrirMenu(alvo, itens) {
   menuEl.replaceChildren(...itens.map((it) => {
     if (it === '-') return Object.assign(document.createElement('div'), { className: 'sep' });
     const b = document.createElement('button');
-    b.innerHTML = `${icone(it.icone || 'texto')}<span>${it.nome}</span>${it.atalho ? `<small>${it.atalho}</small>` : ''}`;
+    b.innerHTML = `${icone(it.icone || 'texto')}<span></span>${it.atalho ? `<small>${it.atalho}</small>` : ''}`;
+    b.querySelector('span').textContent = it.nome; // nomes de coleções vêm do usuário
     if (it.on) b.classList.add('on');
     b.addEventListener('click', () => { fecharMenu(); it.acao(); });
     return b;
   }));
   menuEl.hidden = false;
-  const r = botaoEl.getBoundingClientRect();
+  const r = alvo.getBoundingClientRect ? alvo.getBoundingClientRect() : alvo;
+  const h = menuEl.offsetHeight;
   menuEl.style.left = `${Math.max(8, Math.min(innerWidth - menuEl.offsetWidth - 8, r.left + r.width / 2 - menuEl.offsetWidth / 2))}px`;
-  menuEl.style.top = `${r.bottom + 10}px`;
+  // Sem espaço embaixo, abre para cima.
+  menuEl.style.top = `${r.bottom + 10 + h > innerHeight - 8 ? Math.max(8, (r.top ?? r.bottom) - h - 10) : r.bottom + 10}px`;
 }
 const fecharMenu = () => { menuEl.hidden = true; };
 document.addEventListener('pointerdown', (e) => { if (!menuEl.hidden && !e.target.closest('#menu, #bLeitura, #bExportar')) fecharMenu(); });
@@ -451,6 +397,7 @@ $('#bExportar').addEventListener('click', (e) => {
     { nome: 'Anotações em texto (.md)', icone: 'texto', acao: exportarTexto },
     { nome: 'Copiar todas as anotações', icone: 'copiar', acao: copiarTexto },
     '-',
+    { nome: 'Pôr numa coleção…', icone: 'colecao', acao: () => estante.menuDoAberto($('#bExportar')) },
     { nome: 'Mostrar o PDF na pasta', icone: 'pasta', acao: () => api.cmd('mostrar', doc?.arquivo) },
     { nome: 'Abrir no programa padrão (imprimir)', icone: 'abrirFora', acao: () => api.cmd('abrirFora', doc?.arquivo) },
   ]);
@@ -536,12 +483,12 @@ document.addEventListener('keydown', (e) => {
   if (k === 'F11') { e.preventDefault(); setFoco(!document.body.classList.contains('foco')); return; }
   if (k === 'F9' && doc) { e.preventDefault(); alternarPainel(); return; }
   if (ctrl && k.toLowerCase() === 'w') { e.preventDefault(); fecharJanela(); return; }
-  if (ctrl && k.toLowerCase() === 'o') { e.preventDefault(); if (!$('#estante').hidden || !doc) escolherArquivo(); else mostrarEstante(); return; }
+  if (ctrl && k.toLowerCase() === 'o') { e.preventDefault(); if (estante.aberta || !doc) escolherArquivo(); else mostrarEstante(); return; }
   if (digitando()) return;
   if (!$('#senha').hidden) return;
   if (k === 'Escape') {
     if (!menuEl.hidden) fecharMenu();
-    else if (!$('#estante').hidden && doc) esconderEstante();
+    else if (estante.aberta && doc) esconderEstante();
     else if (anotar.selecionado || !$('#bolha').hidden) { anotar.limparSelecao(); window.getSelection()?.removeAllRanges(); }
     else if (busca.aberta) busca.fechar();
     else if (document.body.classList.contains('foco')) setFoco(false);
@@ -595,18 +542,34 @@ window.addEventListener('blur', () => { if (espaco) { espaco = null; mesa.setEsp
 // ---------- arrastar um PDF para a janela ----------
 let contaArrasto = 0;
 const temArquivo = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
-window.addEventListener('dragenter', (e) => { if (!temArquivo(e)) return; e.preventDefault(); contaArrasto++; $('#soltar').hidden = false; });
+window.addEventListener('dragenter', (e) => {
+  if (!temArquivo(e)) return;
+  e.preventDefault();
+  contaArrasto++;
+  const c = estante.colecaoAtual;
+  $('#soltar').firstElementChild.textContent = c ? `Solte para pôr em "${c.nome}"` : 'Solte o PDF para abrir';
+  $('#soltar').hidden = false;
+});
 window.addEventListener('dragleave', (e) => { if (!temArquivo(e)) return; contaArrasto = Math.max(0, contaArrasto - 1); if (!contaArrasto) $('#soltar').hidden = true; });
 window.addEventListener('dragover', (e) => { if (temArquivo(e)) e.preventDefault(); });
+// Com a estante aberta numa coleção, os PDFs soltos entram nela; vários de uma vez vão para a estante.
+// Fora isso, o PDF solto abre.
 window.addEventListener('drop', async (e) => {
+  if (!temArquivo(e)) return; // um livro da própria estante (estante.mjs cuida)
   e.preventDefault();
   contaArrasto = 0;
   $('#soltar').hidden = true;
-  const f = [...(e.dataTransfer?.files || [])].find((x) => /\.pdf$/i.test(x.name));
-  if (!f) { aviso('Solte um arquivo PDF.', true); return; }
-  const caminho = api.caminhoDe(f);
-  if (caminho && await api.cmd('arrastado', caminho)) abrirArquivo(caminho);
-  else aviso('Não deu para abrir esse arquivo.', true);
+  const pdfs = [...(e.dataTransfer?.files || [])].filter((x) => /\.pdf$/i.test(x.name));
+  if (!pdfs.length) { aviso('Solte um arquivo PDF.', true); return; }
+  const caminhos = [];
+  for (const f of pdfs) {
+    const c = api.caminhoDe(f);
+    if (c && await api.cmd('arrastado', c).catch(() => false)) caminhos.push(c);
+  }
+  if (!caminhos.length) { aviso('Não deu para abrir esse arquivo.', true); return; }
+  const colecao = estante.colecaoAtual;
+  if (colecao || (estante.aberta && caminhos.length > 1)) estante.porArquivos(caminhos, colecao?.id || '');
+  else abrirArquivo(caminhos[0]);
 });
 
 // ---------- começo ----------
@@ -616,11 +579,11 @@ window.addEventListener('drop', async (e) => {
   aplicarTema(st?.tema);
   setLeitura(st?.leitura || 'normal', false);
   marcarJanela(st?.janela);
-  recentes = st?.recentes || [];
+  estante.receber(st?.estante);
   if (st?.abrir) await abrirArquivo(st.abrir);
   else if (st?.ultimo?.arquivo) await abrirArquivo(st.ultimo.arquivo);
   else mostrarEstante();
 })();
 
 // Para testes automáticos (sem efeito no uso normal).
-window.__leitor = { mesa, anotar, historico, abrirArquivo, gravarTudo, get doc() { return doc; }, get sujo() { return sujo; } };
+window.__leitor = { mesa, anotar, historico, estante, abrirArquivo, gravarTudo, get doc() { return doc; }, get sujo() { return sujo; } };

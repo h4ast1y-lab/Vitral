@@ -1,6 +1,7 @@
 // Leitor de PDF do Vitral: uma janela sem moldura, do tamanho da tela, onde o PDF fica sobre uma
 // mesa de vidro. A página (ui/leitor) faz tudo com o pdf.js; aqui ficam a janela, os arquivos e os
-// dados: %APPDATA%\vitral\leitor\leitor.json (recentes) e anotacoes\<impressão digital>.json.
+// dados: %APPDATA%\vitral\leitor\leitor.json (Estante e coleções), capas.json (as capas da Estante) e
+// anotacoes\<impressão digital>.json.
 // O PDF original nunca é alterado: anotações ficam nesses arquivos e só saem num PDF exportado.
 const fs = require('fs');
 const path = require('path');
@@ -9,7 +10,10 @@ const store = require('../store');
 const { hex, themePalette } = require('../color');
 const { pageUrl } = require('../app/protocols');
 const { brandWindow } = require('../app/identity');
-const { cleanRecents, upsertRecent, isFingerprint, isPdfPath, MAX_PDF_BYTES } = require('./dados');
+const {
+  cleanRecents, upsertRecent, addBook, cleanCapas, cleanColecoes, fpsEmColecoes, editarColecoes,
+  isFingerprint, isPdfPath, isColecaoId, capaOk, MAX_PDF_BYTES,
+} = require('./dados');
 
 function createLeitor({ preload, icon, dataDir, getTheme, openUrl }) {
   let win = null;
@@ -18,18 +22,47 @@ function createLeitor({ preload, icon, dataDir, getTheme, openUrl }) {
   const permitidos = new Set(); // PDFs que a página pode ler (escolhidos, arrastados, recentes)
 
   const cfgFile = () => path.join(dataDir, 'leitor.json');
+  const capasFile = () => path.join(dataDir, 'capas.json');
   const notasFile = (fp) => path.join(dataDir, 'anotacoes', `${fp.toLowerCase()}.json`);
+  const objeto = (d) => (d && typeof d === 'object' && !Array.isArray(d) ? d : null);
+  const vistaDaEstante = (v) => ({ colecao: isColecaoId(v?.colecao) ? v.colecao : '', ordem: v?.ordem === 'nome' ? 'nome' : 'recentes' });
   let cfg = null;
+  let capas = {};
   const config = () => {
     if (cfg) return cfg;
-    const raw = store.loadJson(cfgFile(), { check: (d) => (d && typeof d === 'object' ? d : null), fallback: () => ({}) });
-    cfg = { recentes: cleanRecents(raw.recentes), ultimo: isFingerprint(raw.ultimo) ? raw.ultimo : null, leitura: ['normal', 'sepia', 'noite'].includes(raw.leitura) ? raw.leitura : 'normal',
-      pastaExportar: typeof raw.pastaExportar === 'string' ? raw.pastaExportar : '' };
-    for (const r of cfg.recentes) permitidos.add(path.resolve(r.arquivo).toLowerCase());
+    const raw = store.loadJson(cfgFile(), { check: objeto, fallback: () => ({}) });
+    const colecoes = cleanColecoes(raw.colecoes);
+    cfg = {
+      recentes: cleanRecents(raw.recentes, fpsEmColecoes(colecoes)),
+      colecoes,
+      ultimo: isFingerprint(raw.ultimo) ? raw.ultimo : null,
+      leitura: ['normal', 'sepia', 'noite'].includes(raw.leitura) ? raw.leitura : 'normal',
+      pastaExportar: typeof raw.pastaExportar === 'string' ? raw.pastaExportar : '',
+      estante: vistaDaEstante(raw.estante),
+    };
+    // As capas moravam dentro dos recentes (até a versão das coleções): passam para capas.json uma vez.
+    const antigas = Object.fromEntries((Array.isArray(raw.recentes) ? raw.recentes : [])
+      .filter((r) => isFingerprint(r?.fp) && capaOk(r.capa)).map((r) => [r.fp.toLowerCase(), r.capa]));
+    capas = { ...antigas, ...store.loadJson(capasFile(), { check: objeto, fallback: () => ({}) }) };
+    arrumar();
+    if (Object.keys(antigas).length) { saveConfig(); saveCapas(); }
     return cfg;
   };
+  // Depois de cada mudança: tira o excesso de soltos, as capas e as entradas de coleção sem PDF.
+  function arrumar() {
+    cfg.recentes = cleanRecents(cfg.recentes, fpsEmColecoes(cfg.colecoes));
+    const fps = new Set(cfg.recentes.map((r) => r.fp));
+    cfg.colecoes = cfg.colecoes.map((c) => (c.livros.every((f) => fps.has(f)) ? c : { ...c, livros: c.livros.filter((f) => fps.has(f)) }));
+    const antes = Object.keys(capas).length;
+    capas = cleanCapas(capas, fps);
+    for (const r of cfg.recentes) permitir(r.arquivo);
+    return Object.keys(capas).length !== antes;
+  }
   const saveConfig = () => {
     try { store.saveJson(cfgFile(), config(), { backup: false }); } catch (err) { console.error('[leitor] salvar:', err.message); }
+  };
+  const saveCapas = () => {
+    try { store.saveJson(capasFile(), capas, { backup: false }); } catch (err) { console.error('[leitor] salvar capas:', err.message); }
   };
   const alive = () => !!win && !win.isDestroyed();
   const send = (canal, dado) => { if (alive()) win.webContents.send(canal, dado); };
@@ -45,9 +78,16 @@ function createLeitor({ preload, icon, dataDir, getTheme, openUrl }) {
     };
   }
 
-  function recentesVisiveis() {
-    return config().recentes.map((r) => ({ ...r, existe: fs.existsSync(r.arquivo) }));
+  // O que a Estante mostra: os PDFs (com a capa e se o arquivo ainda está lá), as coleções e a vista.
+  function estante() {
+    const c = config();
+    return {
+      livros: c.recentes.map((r) => ({ ...r, capa: capas[r.fp] || null, existe: fs.existsSync(r.arquivo) })),
+      colecoes: c.colecoes,
+      vista: c.estante,
+    };
   }
+  const autorizado = (f) => isPdfPath(f) && permitidos.has(path.resolve(f).toLowerCase());
 
   // ---------- janela ----------
   function criar() {
@@ -152,13 +192,20 @@ function createLeitor({ preload, icon, dataDir, getTheme, openUrl }) {
       const ultimo = pedido ? null : c.recentes.find((r) => r.fp === c.ultimo && fs.existsSync(r.arquivo)) || null;
       const abrir = pedido;
       pedido = null;
-      return { tema: tema(), recentes: recentesVisiveis(), ultimo, abrir, leitura: c.leitura, janela: { maximizada: win.isMaximized() } };
+      return { tema: tema(), estante: estante(), ultimo, abrir, leitura: c.leitura, janela: { maximizada: win.isMaximized() } };
     },
     escolher: async () => {
       const r = await dialog.showOpenDialog(win, { title: 'Abrir PDF', properties: ['openFile'], filters: [{ name: 'PDF', extensions: ['pdf'] }] });
       const f = r.canceled ? null : r.filePaths[0];
       if (f) permitir(f);
       return f || null;
+    },
+    // Vários PDFs de uma vez (para pôr na Estante ou numa coleção sem abrir).
+    escolherVarios: async () => {
+      const r = await dialog.showOpenDialog(win, { title: 'Pôr PDFs na Estante', properties: ['openFile', 'multiSelections'], filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+      const arquivos = r.canceled ? [] : r.filePaths.filter(isPdfPath);
+      for (const f of arquivos) permitir(f);
+      return arquivos;
     },
     // Arquivo arrastado para a janela (o caminho vem do próprio Electron, no preload).
     arrastado: (f) => { if (!isPdfPath(f)) return false; permitir(f); return true; },
@@ -171,24 +218,68 @@ function createLeitor({ preload, icon, dataDir, getTheme, openUrl }) {
       store.saveJson(notasFile(fp), dados);
       return true;
     },
-    // Abriu ou leu mais um pouco: entra (ou sobe) nos recentes, com a página e a capa.
+    // Abriu ou leu mais um pouco: entra (ou sobe) na Estante, com a página e a capa.
     recente: (r = {}) => {
       const c = config();
-      if (!isFingerprint(r.fp) || !isPdfPath(r.arquivo)) return false;
-      c.recentes = upsertRecent(c.recentes, r);
-      c.ultimo = r.fp;
-      permitir(r.arquivo);
+      if (!isFingerprint(r.fp) || !autorizado(r.arquivo)) return false;
+      const fp = r.fp.toLowerCase();
+      const capaNova = capaOk(r.capa) && capas[fp] !== r.capa;
+      if (capaNova) capas[fp] = r.capa;
+      c.recentes = upsertRecent(c.recentes, { ...r, capa: undefined }, fpsEmColecoes(c.colecoes));
+      c.ultimo = fp;
+      if (arrumar() || capaNova) saveCapas();
       saveConfig();
       return true;
     },
+    // Tira da Estante e de todas as coleções (as anotações continuam guardadas).
     esquecer: (fp) => {
       const c = config();
-      c.recentes = c.recentes.filter((r) => r.fp !== fp);
-      if (c.ultimo === fp) c.ultimo = null;
+      const k = String(fp || '').toLowerCase();
+      c.recentes = c.recentes.filter((r) => r.fp !== k);
+      c.colecoes = editarColecoes(c.colecoes, { op: 'tirarDeTodas', fps: [k] }).colecoes;
+      if (c.ultimo === k) c.ultimo = null;
+      if (arrumar()) saveCapas();
       saveConfig();
-      return recentesVisiveis();
+      return estante();
     },
-    recentes: () => recentesVisiveis(),
+    estante: () => estante(),
+    estanteVista: (v) => { config().estante = vistaDaEstante(v); saveConfig(); },
+    // Criar, renomear e apagar coleções; pôr e tirar PDFs (só os que já estão na Estante).
+    colecao: (op = {}) => {
+      const c = config();
+      const naEstante = new Set(c.recentes.map((r) => r.fp));
+      const fps = (l) => (Array.isArray(l) ? l : []).map((f) => String(f).toLowerCase()).filter((f) => naEstante.has(f));
+      const r = editarColecoes(c.colecoes, { ...op, fps: fps(op.fps), livros: fps(op.livros) });
+      if (!r.erro) {
+        c.colecoes = r.colecoes;
+        if (op.op === 'apagar' && c.estante.colecao === op.id) c.estante = vistaDaEstante({ ...c.estante, colecao: '' });
+        if (arrumar()) saveCapas();
+        saveConfig();
+      }
+      return { ...estante(), id: r.id || null, erro: r.erro || null };
+    },
+    // PDFs lidos pela página (impressão digital, páginas, capa) sem abrir: entram na Estante e, se
+    // vier uma coleção, nela também.
+    adicionar: ({ livros = [], colecao = null } = {}) => {
+      const c = config();
+      const validos = (Array.isArray(livros) ? livros : []).filter((l) => isFingerprint(l?.fp) && autorizado(l.arquivo)).slice(0, 1000);
+      const fps = validos.map((l) => l.fp.toLowerCase());
+      if (colecao) {
+        const r = editarColecoes(c.colecoes, { op: 'por', id: colecao, fps, dentro: true });
+        if (r.erro) return { ...estante(), erro: r.erro };
+        c.colecoes = r.colecoes;
+      }
+      const manter = fpsEmColecoes(c.colecoes);
+      const agora = Date.now();
+      validos.forEach((l, k) => {
+        c.recentes = addBook(c.recentes, { fp: l.fp, arquivo: l.arquivo, nome: l.nome, paginas: l.paginas }, manter, agora - k);
+        if (capaOk(l.capa) && !capas[fps[k]]) capas[fps[k]] = l.capa;
+      });
+      arrumar();
+      saveConfig();
+      saveCapas();
+      return { ...estante(), erro: null };
+    },
     leitura: (modo) => { if (['normal', 'sepia', 'noite'].includes(modo)) { config().leitura = modo; saveConfig(); } },
     exportar: (p = {}) => salvarComo(p),
     fonte: () => {
@@ -201,8 +292,8 @@ function createLeitor({ preload, icon, dataDir, getTheme, openUrl }) {
       if (/^https?:\/\//i.test(u)) openUrl(u);
       else if (/^mailto:/i.test(u)) shell.openExternal(u).catch(() => {});
     },
-    mostrar: (f) => { if (isPdfPath(f) && permitidos.has(path.resolve(f).toLowerCase())) shell.showItemInFolder(f); },
-    abrirFora: (f) => { if (isPdfPath(f) && permitidos.has(path.resolve(f).toLowerCase())) shell.openPath(f); },
+    mostrar: (f) => { if (autorizado(f)) shell.showItemInFolder(f); },
+    abrirFora: (f) => { if (autorizado(f)) shell.openPath(f); },
     janela: (acao) => {
       if (!alive()) return null;
       if (acao === 'minimizar') win.minimize();

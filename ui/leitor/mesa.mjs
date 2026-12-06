@@ -15,24 +15,58 @@ const MAX_PIXELS = 16e6; // por página desenhada (a imagem não passa disso, me
 const GAP = 28; // espaço entre as páginas, em px do mundo
 const TOPO = 66; // a barra de cima ocupa isto da tela
 
+const OPCOES = {
+  cMapUrl: `${BASE}cmaps/`,
+  cMapPacked: true,
+  standardFontDataUrl: `${BASE}standard_fonts/`,
+  wasmUrl: `${BASE}wasm/`,
+  iccUrl: `${BASE}iccs/`,
+  isEvalSupported: false,
+  enableXfa: false,
+};
+
 // Abre os bytes de um PDF. pedirSenha(motivo) devolve a senha ou null (desistiu).
 export async function carregarPdf(bytes, pedirSenha) {
-  const tarefa = pdfjs.getDocument({
-    data: bytes,
-    cMapUrl: `${BASE}cmaps/`,
-    cMapPacked: true,
-    standardFontDataUrl: `${BASE}standard_fonts/`,
-    wasmUrl: `${BASE}wasm/`,
-    iccUrl: `${BASE}iccs/`,
-    isEvalSupported: false,
-    enableXfa: false,
-  });
+  const tarefa = pdfjs.getDocument({ ...OPCOES, data: bytes });
   tarefa.onPassword = async (responder, motivo) => {
     const senha = await pedirSenha(motivo === pdfjs.PasswordResponses.INCORRECT_PASSWORD ? 'errada' : 'pedir');
     if (senha === null) tarefa.destroy();
     else responder(senha);
   };
   return tarefa.promise;
+}
+
+// Para guardar um PDF na estante sem abrir: impressão digital, número de páginas e a capa (a 1ª
+// página, com `largura` px de tela). PDF com senha falha com PasswordException.
+export async function resumoPdf(bytes, largura = 150) {
+  const tarefa = pdfjs.getDocument({ ...OPCOES, data: bytes, disableWorkerRendering: true });
+  let senha = false;
+  tarefa.onPassword = () => { senha = true; tarefa.destroy(); };
+  let pdf;
+  try {
+    pdf = await tarefa.promise;
+  } catch (err) {
+    if (senha) throw Object.assign(new Error('PDF com senha'), { name: 'PasswordException' });
+    throw err;
+  }
+  try {
+    const fp = String(pdf.fingerprints?.[0] || '').toLowerCase();
+    if (!/^[0-9a-f]{16,64}$/.test(fp)) throw new Error('PDF sem identificação');
+    let capa = null;
+    try {
+      const pg = await pdf.getPage(1);
+      const vp = pg.getViewport({ scale: (largura * (window.devicePixelRatio || 1)) / pg.getViewport({ scale: 1 }).width });
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.floor(vp.width));
+      c.height = Math.max(1, Math.floor(vp.height));
+      await pg.render({ canvas: c, viewport: vp, annotationMode: pdfjs.AnnotationMode.ENABLE }).promise;
+      capa = c.toDataURL('image/jpeg', 0.78);
+      c.width = 0;
+    } catch {}
+    return { fp, paginas: pdf.numPages, capa };
+  } finally {
+    pdf.loadingTask.destroy();
+  }
 }
 
 export function criarMesa({ mesa, mundo, folhas, limitesExtras = () => null, onVista = () => {}, onLink = () => {}, onPaginaPronta = () => {}, onTexto = () => {} }) {
