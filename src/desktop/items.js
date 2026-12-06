@@ -26,11 +26,14 @@ function scanItems(dirs) {
       if (IGNORED.has(e.name.toLowerCase()) || e.name.startsWith('~$')) continue;
       const full = path.join(dir, e.name);
       const kind = kindOf(e, full);
+      let mtime = 0;
+      try { mtime = fs.lstatSync(full).mtimeMs; } catch {}
       out.push({
         id: full.toLowerCase(),
         name: kind === 'shortcut' ? e.name.replace(SHORTCUT, '') : e.name,
         path: full,
         kind,
+        mtime,
       });
     }
   }

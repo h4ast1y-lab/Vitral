@@ -1,5 +1,5 @@
 // Organização das caixas: funções puras que recebem um estado e devolvem outro, novo.
-// Estado: { boxes: [{ id, name, collapsed, items: [idDoItem] }] }. "Novos" sempre existe.
+// Estado: { boxes: [{ id, name, collapsed, sort?, items: [idDoItem] }] }. "Novos" sempre existe.
 const { dirname } = require('path').win32;
 
 const NOVOS_ID = 'novos';
@@ -100,6 +100,28 @@ function toggleBox(state, id) {
   return s;
 }
 
+// Ordem em que a caixa mostra os ícones. 'manual' (o padrão) é a ordem de arrastar; as outras só
+// mudam o desenho, a ordem manual continua guardada para quando voltar.
+const SORTS = ['manual', 'nome', 'tipo', 'data'];
+
+function setSort(state, id, by) {
+  const box = state.boxes.find((b) => b.id === id);
+  if (!box || !SORTS.includes(by) || (box.sort || 'manual') === by) return state;
+  const s = clone(state);
+  const b = s.boxes.find((x) => x.id === id);
+  if (by === 'manual') delete b.sort;
+  else b.sort = by;
+  return s;
+}
+
+// Recolhe (ou abre) todas as caixas de uma vez.
+function setAllCollapsed(state, collapsed) {
+  if (state.boxes.every((b) => b.collapsed === !!collapsed)) return state;
+  const s = clone(state);
+  for (const b of s.boxes) b.collapsed = !!collapsed;
+  return s;
+}
+
 // groups: [{ name, ids }] (por exemplo, as caixas do iTop). Reaproveita caixa com o mesmo nome
 // e só move itens que já estão em alguma caixa.
 function importBoxes(state, groups) {
@@ -117,4 +139,5 @@ function importBoxes(state, groups) {
 
 module.exports = {
   NOVOS_ID, emptyState, reconcile, moveItem, createBox, renameBox, deleteBox, toggleBox, importBoxes,
+  SORTS, setSort, setAllCollapsed,
 };

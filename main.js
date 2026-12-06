@@ -258,6 +258,7 @@ app.whenReady().then(async () => {
   const boxActions = createBoxActions({
     boxService: () => desktop.boxService(),
     openBoxesTab: (action, boxId) => editor.openTab({ tab: 'caixas', action, boxId }),
+    startSearch: (boxId) => desktop.startBoxSearch(boxId),
   });
   registerIpc({
     editor,

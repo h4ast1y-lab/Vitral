@@ -125,6 +125,7 @@ function registerIpc(v) {
   handle('boxes:open', 'host', (id) => { v.boxActions.open(id); });
   handle('boxes:itemMenu', 'host', (id) => { v.boxActions.itemMenu(id); });
   handle('boxes:boxMenu', 'host', (id) => { v.boxActions.boxMenu(id); });
+  handle('boxes:focus', 'host', (id, on) => typeof id === 'string' && v.desktop.focusBox(id, !!on));
 }
 
 module.exports = { registerIpc };

@@ -1,11 +1,16 @@
 // Uma caixa: barra com o nome e a contagem; aberta, a grade com os ícones.
 // Arrastar entre caixas usa o estado guardado no anfitrião (ctx.drag), comum a todas as janelas.
+// A busca (ctx.search) também é do anfitrião: o que se digita numa caixa filtra todas elas.
+import { sortIds, matches } from '../lib/caixas.mjs';
+
+const LUPA = '<svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" '
+  + 'stroke-width="1.8"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 const SETA = '<svg viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" '
   + 'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const TIPO = 'application/x-vitral-item';
 
 export function render(root, theme, ctx) {
-  const { box, items, cell, api, drag } = ctx;
+  const { box, items, cell, api, drag, search } = ctx;
   const doc = root.ownerDocument;
   const el = (tag, cls, text) => {
     const e = doc.createElement(tag);
@@ -19,11 +24,17 @@ export function render(root, theme, ctx) {
   root.style.setProperty('--cel-h', `${cell.h}px`);
   root.style.setProperty('--icone', `${cell.px}px`);
 
-  const visible = box.items.filter((id) => items[id]);
+  const sorted = !!box.sort && box.sort !== 'manual';
+  const visible = sortIds(box.items.filter((id) => items[id]), items, box.sort);
+  // Numa caixa em ordem automática (ou durante a busca) a posição de soltura não vale: o ícone vai
+  // para o fim da ordem manual, e mexer dentro da própria caixa não muda nada.
   const soltar = (index) => {
     const d = drag.get();
     drag.set(null);
-    if (d) api.updateBoxes({ type: 'move', itemId: d.itemId, toBoxId: box.id, index });
+    if (!d) return;
+    const livre = !sorted && !search?.state().query;
+    if (!livre && box.items.includes(d.itemId)) return;
+    api.updateBoxes({ type: 'move', itemId: d.itemId, toBoxId: box.id, index: livre ? index : undefined });
   };
   const aceitar = (alvo) => {
     alvo.addEventListener('dragover', (e) => {
@@ -68,14 +79,80 @@ export function render(root, theme, ctx) {
   const barra = el('div', 'barra');
   const seta = el('span', 'seta');
   seta.innerHTML = SETA;
-  barra.append(el('span', 'nome', box.name), el('span', 'conta', String(visible.length)), seta);
+  const nome = el('span', 'nome', box.name);
+  const conta = el('span', 'conta', String(visible.length));
+  const lupa = el('button', 'lupa');
+  lupa.type = 'button';
+  lupa.title = 'Buscar nas caixas';
+  lupa.setAttribute('aria-label', 'Buscar nas caixas');
+  lupa.innerHTML = LUPA;
+  lupa.addEventListener('click', (e) => { e.stopPropagation(); search?.start(box.id); });
+  barra.append(nome, lupa, conta, seta);
   barra.title = box.collapsed ? 'Abrir caixa' : 'Fechar caixa';
-  barra.addEventListener('click', () => api.updateBoxes({ type: 'toggle', id: box.id }));
+  barra.addEventListener('click', () => {
+    if (!campo) api.updateBoxes({ type: 'toggle', id: box.id });
+  });
   barra.addEventListener('contextmenu', (e) => { e.preventDefault(); api.boxMenu(box.id); });
   aceitar(barra);
   barra.addEventListener('drop', (e) => { e.preventDefault(); root.classList.remove('alvo'); soltar(); });
   root.append(barra);
-  if (box.collapsed) return;
+
+  // ---- busca ----
+  // Campo no lugar do nome, só na caixa onde a busca começou. Esc ou sair da janela encerra.
+  let campo = null;
+  let cells = [];
+  let vaziaBusca = null;
+  const abrirCampo = () => {
+    campo = el('input', 'busca');
+    campo.type = 'search';
+    campo.placeholder = 'Buscar nas caixas';
+    campo.spellcheck = false;
+    campo.value = search.state().query;
+    campo.addEventListener('click', (e) => e.stopPropagation());
+    campo.addEventListener('input', () => search.set(campo.value));
+    campo.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); search.end(); }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const first = cells.find((c) => !c.hidden);
+        if (first) { api.openItem(first.dataset.id); search.end(); }
+      }
+    });
+    nome.replaceWith(campo);
+    root.classList.add('buscando');
+  };
+  const fecharCampo = () => {
+    campo?.replaceWith(nome);
+    campo = null;
+    root.classList.remove('buscando');
+  };
+  const filtrar = ({ boxId, query }) => {
+    if (boxId === box.id && !campo) abrirCampo();
+    if (boxId !== box.id && campo) fecharCampo();
+    if (campo && root.ownerDocument.activeElement !== campo) {
+      campo.focus();
+      const end = campo.value.length;
+      campo.setSelectionRange(end, end);
+    }
+    let n = 0;
+    const ids = query ? visible.filter((id) => matches(items[id], query)) : visible;
+    const achados = new Set(ids);
+    for (const c of cells) {
+      c.hidden = !achados.has(c.dataset.id);
+      if (!c.hidden) n++;
+    }
+    conta.textContent = String(query ? ids.length : visible.length);
+    root.classList.toggle('achou', !!query && ids.length > 0);
+    root.classList.toggle('nada', !!query && ids.length === 0);
+    if (vaziaBusca) vaziaBusca.hidden = !(query && n === 0 && visible.length);
+  };
+  // Clicar fora da caixa (outra janela) encerra a busca.
+  root.ownerDocument.defaultView.onblur = () => { if (campo) search.end(); };
+
+  if (box.collapsed) {
+    search?.watch(box.id, filtrar);
+    return;
+  }
 
   // ---- grade de ícones ----
   const grade = el('div', 'grade');
@@ -84,6 +161,10 @@ export function render(root, theme, ctx) {
     if (c) c.classList.add('sel');
   };
   if (!visible.length) grade.append(el('div', 'vazia', 'Arraste ícones para cá'));
+  else {
+    vaziaBusca = el('div', 'vazia', 'Nada com esse nome aqui');
+    vaziaBusca.hidden = true;
+  }
   for (const id of visible) {
     const it = items[id];
     const c = el('div', 'item');
@@ -106,19 +187,21 @@ export function render(root, theme, ctx) {
       doc.querySelectorAll('.caixa.alvo').forEach((x) => x.classList.remove('alvo'));
     });
     grade.append(c);
+    cells.push(c);
   }
+  if (vaziaBusca) grade.append(vaziaBusca);
   grade.addEventListener('click', () => select(null));
 
   // Posição de soltura: antes do primeiro ícone que fica depois do ponteiro (ordem de leitura),
   // contando sem o próprio ícone arrastado.
   const indexAt = (e) => {
     const d = drag.get();
-    const cells = [...grade.querySelectorAll('.item')].filter((c) => c.dataset.id !== d?.itemId);
-    const i = cells.findIndex((c) => {
+    const outros = cells.filter((c) => c.dataset.id !== d?.itemId);
+    const i = outros.findIndex((c) => {
       const r = c.getBoundingClientRect();
       return e.clientY < r.top || (e.clientY < r.bottom && e.clientX < r.left + r.width / 2);
     });
-    return i < 0 ? cells.length : i;
+    return i < 0 ? outros.length : i;
   };
   aceitar(grade);
   grade.addEventListener('drop', (e) => {
@@ -128,4 +211,5 @@ export function render(root, theme, ctx) {
     soltar(indexAt(e));
   });
   root.append(grade);
+  search?.watch(box.id, filtrar);
 }

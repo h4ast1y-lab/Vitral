@@ -264,8 +264,57 @@ const boxApi = {
   knownIcon: (id) => icons.get(id)?.src,
 };
 
+// Busca nas caixas: uma só para todas. A caixa onde se digita (boxId) recebe o teclado; o texto
+// filtra os ícones de todas as caixas. Cada caixa desenhada se inscreve com watch (a última pintura
+// de cada uma substitui a anterior).
+const searchWatchers = new Map(); // id da caixa -> fn({ boxId, query })
+const boxSearch = (() => {
+  let boxId = null;
+  let query = '';
+  const notify = () => {
+    for (const fn of searchWatchers.values()) {
+      try { fn({ boxId, query }); } catch (e) { console.error(`Busca nas caixas: ${e.message}`); }
+    }
+  };
+  const api_ = {
+    state: () => ({ boxId, query }),
+    watch(id, fn) {
+      searchWatchers.set(id, fn);
+      fn({ boxId, query });
+    },
+    async start(id) {
+      if (boxId === id) return;
+      if (boxId) await api_.end();
+      boxId = id;
+      notify();
+      // A caixa vem para a frente e passa a aceitar o teclado; só então o campo pode receber o foco.
+      const ok = await api.desktop.focusBox(id, true).catch(() => false);
+      if (!ok && boxId === id) { boxId = null; query = ''; }
+      notify();
+    },
+    set(q) {
+      query = String(q || '');
+      notify();
+    },
+    async end() {
+      const id = boxId;
+      if (!id) return;
+      boxId = null;
+      query = '';
+      notify();
+      await api.desktop.focusBox(id, false).catch(() => {});
+    },
+  };
+  return api_;
+})();
+api.desktop.onBoxSearch?.((id) => enqueue(async () => {
+  if (boxesData?.boxes.some((b) => b.id === id)) await boxSearch.start(id);
+}));
+
 async function applyBoxes(data, reopen = false) {
   boxesData = data;
+  for (const id of searchWatchers.keys()) if (!data.boxes.some((b) => b.id === id)) searchWatchers.delete(id);
+  if (boxSearch.state().boxId && !data.boxes.some((b) => b.id === boxSearch.state().boxId)) await boxSearch.end();
   for (const id of icons.keys()) if (!data.items[id]) icons.delete(id);
   if (!current?.theme) return;
   for (const [name, entry] of [...open]) {
@@ -276,7 +325,7 @@ async function applyBoxes(data, reopen = false) {
     const spec = data.cards[name];
     if (!spec) continue;
     if (!open.has(name)) await openCard(name, spec);
-    paint(name, spec, caixa, { api: boxApi, box, items: data.items, cell: data.cell, drag });
+    paint(name, spec, caixa, { api: boxApi, box, items: data.items, cell: data.cell, drag, search: boxSearch });
   }
 }
 

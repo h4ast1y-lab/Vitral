@@ -200,6 +200,26 @@ body.agenda-aberta .palco-dim, body.agenda-aberta .palco-painel, body.agenda-abe
 .caixa .barra .seta svg { width: 16px; height: 16px; transition: transform .2s ease; }
 .caixa.fechada .barra .seta svg { transform: rotate(-90deg); }
 .caixa .barra:hover { background: var(--chip); }
+.caixa [hidden] { display: none !important; }
+/* Lupa: aparece com o mouse na barra (e fica enquanto a busca está aberta nesta caixa). */
+.caixa .lupa {
+  display: grid; place-items: center; width: 24px; height: 24px; padding: 0; flex: none;
+  border: 0; border-radius: 7px; background: none; color: inherit; cursor: pointer;
+  opacity: 0; transition: opacity .15s ease;
+}
+.caixa .lupa svg { width: 15px; height: 15px; }
+.caixa .barra:hover .lupa, .caixa.buscando .lupa { opacity: .8; }
+.caixa .lupa:hover { opacity: 1; background: var(--chip); }
+.caixa .busca {
+  flex: 1; min-width: 0; height: 26px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--accent); background: var(--chip); color: var(--text);
+  font: inherit; font-size: 13px; font-weight: 600; outline: none; cursor: text;
+}
+.caixa .busca::placeholder { color: var(--text-soft); font-weight: 500; }
+.caixa .busca::-webkit-search-cancel-button { display: none; }
+/* Durante a busca: a contagem mostra os achados; caixa sem nada fica apagada. */
+.caixa.achou .barra .conta { background: var(--accent); color: var(--accent-text); }
+.caixa.nada:not(.buscando) { opacity: .45; }
 /* A barra de rolagem (4 px) fica sempre reservada: com ou sem ela, cabem as mesmas colunas que
    layout.js conta (10 px à esquerda, 2 px + 4 px da barra à direita). */
 .caixa .grade {
