@@ -22,10 +22,11 @@ test('tema do Chrome a partir do tema do Vitral', () => {
 });
 
 test('user.js: privacidade e aparência viram preferências do LibreWolf', () => {
-  const p = prefsOf(PF.userJs({ theme: NOITE, look: { compact: true, marks: false }, privacy: { fingerprint: false, clearOnClose: false, strictDns: true } }));
+  const p = prefsOf(PF.userJs({ theme: NOITE, look: { compact: true, marks: false }, privacy: { fingerprint: false, keepData: false, strictDns: true } }));
   assert.strictEqual(p['toolkit.legacyUserProfileCustomizations.stylesheets'], true);
   assert.strictEqual(p['privacy.resistFingerprinting'], false);
-  assert.strictEqual(p['privacy.clearOnShutdown_v2.cookiesAndStorage'], false);
+  assert.strictEqual(p['privacy.clearOnShutdown_v2.cookiesAndStorage'], true); // pediu para apagar
+  assert.strictEqual(p['privacy.clearOnShutdown.history'], true);
   assert.strictEqual(p['network.trr.mode'], 3);
   assert.strictEqual(p['browser.uidensity'], 1);
   assert.strictEqual(p['browser.newtabpage.activity-stream.feeds.topsites'], false);
@@ -34,6 +35,11 @@ test('user.js: privacidade e aparência viram preferências do LibreWolf', () =>
   const d = prefsOf(PF.userJs({ theme: CLARO }));
   assert.strictEqual(d['privacy.resistFingerprinting'], true); // padrão do LibreWolf
   assert.strictEqual(d['network.trr.mode'], 2);
+  // Padrão: logins (Google etc.) e histórico ficam; só o cache sai ao fechar.
+  for (const k of ['privacy.clearOnShutdown_v2.cookiesAndStorage', 'privacy.clearOnShutdown_v2.historyFormDataAndDownloads', 'privacy.clearOnShutdown.cookies', 'privacy.clearOnShutdown.sessions', 'privacy.clearOnShutdown.history']) assert.strictEqual(d[k], false, k);
+  assert.strictEqual(d['privacy.clearOnShutdown_v2.cache'], true);
+  // O antigo "apagar ao fechar" salvo no navegador.json não desloga mais.
+  assert.strictEqual(PF.cleanPrivacy({ clearOnClose: true }).keepData, true);
   assert.strictEqual(d['browser.theme.toolbar-theme'], 1); // tema claro
 });
 

@@ -3,7 +3,9 @@
 const { hex, rgba, mix, readable, themePalette } = require('../color');
 
 const LOOK = { bg: 'none', dim: 35, blur: 0, greeting: 'Navegar com calma', marks: true, compact: false, tabs: 'vitral' };
-const PRIVACY = { fingerprint: true, clearOnClose: true, strictDns: false };
+// keepData: guarda cookies, logins e histórico ao fechar (antes era clearOnClose, ligado por padrão,
+// que deslogava tudo a cada abertura; o valor antigo é ignorado de propósito).
+const PRIVACY = { fingerprint: true, keepData: true, strictDns: false };
 const DOH = 'https://dns.quad9.net/dns-query';
 
 // Extensões que o Vitral põe no perfil (baixadas do addons.mozilla.org, assinadas pela Mozilla).
@@ -37,7 +39,7 @@ function cleanExtensions(raw = {}) {
 function cleanPrivacy(raw = {}) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const bool = (k) => (r[k] === undefined ? PRIVACY[k] : !!r[k]);
-  return { fingerprint: bool('fingerprint'), clearOnClose: bool('clearOnClose'), strictDns: bool('strictDns') };
+  return { fingerprint: bool('fingerprint'), keepData: bool('keepData'), strictDns: bool('strictDns') };
 }
 const isWebUrl = (u) => {
   try { const x = new URL(String(u)); return x.protocol === 'https:' || x.protocol === 'http:'; } catch { return false; }
@@ -97,11 +99,22 @@ function userPrefs({ theme, look, privacy, marks = [], once = [] } = {}) {
     'browser.newtabpage.activity-stream.newtabWallpapers.enabled': false,
     // Privacidade (o resto já vem ligado no LibreWolf).
     'privacy.resistFingerprinting': P.fingerprint,
+    // Ao fechar: o cache sempre vai embora; cookies, logins, histórico e formulários ficam se keepData.
+    // O LibreWolf apaga tudo isso por padrão, então cada chave precisa ser dita aqui.
     'privacy.sanitize.sanitizeOnShutdown': true,
-    'privacy.clearOnShutdown_v2.cookiesAndStorage': P.clearOnClose,
-    'privacy.clearOnShutdown.cookies': P.clearOnClose,
-    'privacy.clearOnShutdown.offlineApps': P.clearOnClose,
-    'privacy.clearOnShutdown.sessions': P.clearOnClose,
+    'privacy.clearOnShutdown_v2.cookiesAndStorage': !P.keepData,
+    'privacy.clearOnShutdown_v2.historyFormDataAndDownloads': !P.keepData,
+    'privacy.clearOnShutdown_v2.browsingHistoryAndDownloads': !P.keepData,
+    'privacy.clearOnShutdown_v2.formdata': !P.keepData,
+    'privacy.clearOnShutdown_v2.siteSettings': false,
+    'privacy.clearOnShutdown.cookies': !P.keepData,
+    'privacy.clearOnShutdown.offlineApps': !P.keepData,
+    'privacy.clearOnShutdown.sessions': !P.keepData,
+    'privacy.clearOnShutdown.history': !P.keepData,
+    'privacy.clearOnShutdown.formdata': !P.keepData,
+    'privacy.clearOnShutdown.downloads': !P.keepData,
+    'privacy.clearOnShutdown.siteSettings': false,
+    'places.history.enabled': true,
     'privacy.clearOnShutdown_v2.cache': true,
     'privacy.globalprivacycontrol.enabled': true,
     // Avisos de cookies recusados sozinhos, quando o site tem regra conhecida.

@@ -64,7 +64,7 @@ function renderLook(s) {
   set('dim', String(L.dim)); set('blur', String(L.blur)); set('greeting', L.greeting);
   set('marksOn', L.marks); set('compact', L.compact);
   const P = s.privacy;
-  set('fingerprint', P.fingerprint); set('clearOnClose', P.clearOnClose); set('strictDns', P.strictDns);
+  set('fingerprint', P.fingerprint); set('keepData', P.keepData); set('strictDns', P.strictDns);
 }
 
 function renderExtensions(s) {
@@ -131,7 +131,7 @@ $('greeting').oninput = () => { $('greet').textContent = $('greeting').value; $(
 $('greeting').onchange = () => api.cmd('look', { greeting: $('greeting').value });
 $('marksOn').onchange = () => api.cmd('look', { marks: $('marksOn').checked });
 $('compact').onchange = () => api.cmd('look', { compact: $('compact').checked });
-for (const id of ['fingerprint', 'clearOnClose', 'strictDns']) $(id).onchange = () => api.cmd('privacy', { [id]: $(id).checked });
+for (const id of ['fingerprint', 'keepData', 'strictDns']) $(id).onchange = () => api.cmd('privacy', { [id]: $(id).checked });
 
 api.onBackground((img) => { $('bg').style.backgroundImage = img ? `url("${img}")` : ''; });
 api.onState(render);
