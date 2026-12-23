@@ -1,0 +1,442 @@
+/* Estilo dos cartões da área de trabalho. As cores chegam como variáveis do tema. */
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+body {
+  font-family: var(--font), 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+  color: var(--text);
+  user-select: none;
+  cursor: default;
+  -webkit-font-smoothing: antialiased;
+}
+* { box-sizing: border-box; }
+img { -webkit-user-drag: none; }
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+/* Fundo do cartão (ocupa a janela inteira) e conteúdo no tamanho de referência, escalado. */
+.card { position: fixed; inset: 0; overflow: hidden; }
+.content { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+
+/* ---------- barra lateral de sites ---------- */
+.lateral {
+  display: flex; flex-direction: column; align-items: center; padding: 21px 0; gap: 12px;
+  /* Com sites demais a barra para antes da barra de tarefas (layout.js) e rola, sem barra visível. */
+  overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
+}
+.lateral button {
+  flex: none; width: 50px; height: 50px; border-radius: 50%;
+  display: grid; place-items: center;
+  transition: transform .15s ease, background-color .15s ease;
+}
+.lateral .busca { color: var(--text); }
+.lateral .busca svg { width: 30px; height: 30px; }
+.lateral .site { background: rgba(255, 255, 255, .94); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+.lateral .site img { width: 28px; height: 28px; object-fit: contain; }
+.lateral .site .letra { font-weight: 800; font-size: 20px; color: #1e1e2a; }
+.lateral button:hover { transform: scale(1.08); }
+.lateral .site:hover { background: var(--accent); }
+
+/* ---------- relógio ---------- */
+.relogio { padding: 18px 0 0 18px; }
+.relogio .hora {
+  font-family: var(--font-clock), Consolas, monospace;
+  font-size: 92px; font-weight: 700; line-height: 1; letter-spacing: -2px;
+  font-variant-numeric: tabular-nums;
+}
+.relogio .data { margin: 10px 0 0 6px; font-size: 20px; font-weight: 600; color: var(--text-soft); }
+
+/* ---------- calendário ---------- */
+.calendario { color: var(--card-text); padding-top: 22px; text-align: center; }
+.calendario .mes { font-size: 27px; font-weight: 700; }
+.calendario hr { width: 200px; margin: 16px auto 0; border: 0; border-top: 1.5px solid var(--card-text-line); }
+.calendario .grade {
+  display: grid; grid-template-columns: repeat(7, 34px); justify-content: center;
+  row-gap: 4px; margin-top: 14px;
+  font-family: Consolas, monospace; font-size: 18px; font-weight: 600;
+}
+.calendario .grade span { height: 30px; line-height: 30px; }
+.calendario .grade .sem { color: var(--card-text-soft); font-weight: 400; }
+.calendario .grade .hoje {
+  color: var(--accent-text); font-weight: 900;
+  background: var(--accent); border-radius: 50%;
+  width: 30px; justify-self: center;
+}
+.calendario .barra {
+  position: absolute; left: 120px; top: 336px; width: 60px; height: 5px; border-radius: 3px;
+  background: var(--card-text-line);
+  transition: transform .25s cubic-bezier(.16, 1, .3, 1), background-color .2s;
+}
+/* O cartão abre a agenda grande: o cursor, o ícone e a barrinha avisam. O cartão fica no palco, que
+   deixa os cliques passarem; quem recebe o mouse é a janela do acrílico, logo abaixo, e ela acende o
+   cartão com a classe "hover". */
+.calendario-alvo { cursor: pointer; }
+.palco-mini.hover .barra { transform: scaleX(1.5); background: var(--accent); }
+.calendario .abrir {
+  position: absolute; right: 18px; top: 20px; width: 26px; height: 26px; display: grid; place-items: center;
+  border-radius: 50%; color: var(--card-text-soft); opacity: 0; transform: scale(.7);
+  transition: opacity .2s ease, transform .25s cubic-bezier(.16, 1, .3, 1);
+}
+.calendario .abrir svg { width: 15px; height: 15px; }
+.palco-mini.hover .abrir { opacity: 1; transform: scale(1); }
+/* Dia com tarefas, lembretes ou notas. */
+.calendario .grade span.tem { position: relative; }
+.calendario .grade span.tem::after {
+  content: ''; position: absolute; left: 50%; bottom: 0; width: 5px; height: 5px; margin-left: -2.5px;
+  border-radius: 50%; background: var(--ponto, var(--accent));
+}
+.calendario .grade span.hoje.tem::after { bottom: -6px; }
+
+/* ---------- palco: painel de vidro e cartão do calendário ----------
+   Janela transparente do tamanho da área útil da tela. Medidas do palco em pixels da tela de
+   referência (1920x1080), escalado junto com os cartões. Cores, tamanhos e sombras vêm de palco.mjs.
+   Com a agenda aberta, a janela vem para a frente e estes mesmos elementos crescem (agenda.mjs). */
+.palco-dim {
+  position: absolute; inset: -4px; opacity: 0; pointer-events: none;
+  background: radial-gradient(120% 95% at 50% 46%, rgba(6, 7, 12, .55), rgba(6, 7, 12, .80));
+}
+.palco { position: absolute; width: 1920px; height: 1080px; pointer-events: none; }
+.palco-painel, .palco-cal, .palco-mini { position: absolute; }
+.palco-mini { pointer-events: none; }
+.palco-mini-conteudo { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+body.agenda-aberta .palco-dim, body.agenda-aberta .palco-painel, body.agenda-aberta .palco-cal { pointer-events: auto; }
+/* Cada peça na sua própria camada, sempre: na hora em que uma animação começa ou termina, o Chromium
+   não remonta as camadas (era isso que fazia um pedaço da tela sumir por um quadro). */
+.palco-dim, .palco-painel, .palco-cal, .palco-mini { will-change: transform; }
+/* Ao abrir, a janela passa por cima dos outros widgets: o painel ganha furos onde eles estão (--furos,
+   uma imagem com os recortes), para nada mudar na hora em que ela sobe. Os furos ficam nesta camada
+   parada do tamanho do palco, em volta do painel, e não no painel que cresce: a imagem é desenhada uma
+   vez só. O cartão cobre os furos ao crescer. --tapa fecha os furos devagar no fim, depois que a
+   janela volta para baixo. */
+.palco-furos { position: absolute; inset: 0; }
+@property --tapa { syntax: '<number>'; inherits: false; initial-value: 0; }
+.palco-furos.furado {
+  mask-image: var(--furos), linear-gradient(rgb(0 0 0 / var(--tapa)) 0 0);
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+  mask-composite: add;
+}
+
+/* ---------- saudação ---------- */
+.saudacao { padding: 14px 16px 0 0; display: flex; flex-direction: column; align-items: flex-end; }
+.saudacao .pilula {
+  width: 190px; height: 46px; border-radius: 23px; background: rgba(255, 255, 255, .9);
+  display: flex; align-items: center; justify-content: space-between; padding: 0 5px 0 20px;
+}
+.saudacao .nome {
+  font-size: 17px; font-weight: 700; color: #1e1e2a;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 120px;
+}
+.saudacao .pilula {
+  cursor: pointer; transition: transform .25s cubic-bezier(.16, 1, .3, 1), box-shadow .25s ease;
+}
+.saudacao .pilula:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(0, 0, 0, .14); }
+.saudacao .inicial {
+  position: relative; overflow: hidden;
+  width: 36px; height: 36px; border-radius: 50%; background: var(--accent); color: var(--accent-text);
+  display: grid; place-items: center; font-size: 16px; font-weight: 800;
+}
+.saudacao .inicial .foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.saudacao .ola {
+  margin-top: 14px; font-size: 27px; font-weight: 700; white-space: nowrap;
+  /* Nome comprido: termina em "…" em vez de ser cortado pela borda esquerda do cartão. */
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* ---------- galeria ---------- */
+.galeria { padding: 10px; display: grid; grid-template-columns: repeat(2, 172px); grid-auto-rows: 172px; gap: 16px; }
+.galeria img {
+  width: 172px; height: 172px; object-fit: cover; border-radius: 22px;
+  border: 3px solid rgba(255, 255, 255, .9); cursor: pointer;
+  transition: transform .2s ease;
+}
+.galeria img:hover { transform: scale(1.03); }
+.galeria .vazio {
+  grid-column: 1 / -1; grid-row: 1 / 3; display: grid; place-items: center; text-align: center;
+  font-size: 18px; color: var(--text-soft); padding: 40px;
+}
+
+/* ---------- player ---------- */
+.player { display: flex; align-items: center; height: 92px; padding: 0 18px 0 18px; gap: 14px; color: #1e1e2a; }
+.player .disco {
+  flex: none; width: 56px; height: 56px; border-radius: 50%;
+  background: radial-gradient(circle, var(--accent) 0 7px, #19191e 8px 17px, rgba(255,255,255,.16) 18px 19px, #19191e 20px);
+}
+/* Parado, o disco fica onde estava (a animação só pausa) e volta a girar dali. */
+.player .disco { animation: gira 4s linear infinite paused; }
+.player.tocando .disco { animation-play-state: running; }
+@keyframes gira { to { transform: rotate(360deg); } }
+.player .info { min-width: 0; flex: 1; }
+.player .titulo, .player .artista { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.player .titulo { font-size: 16px; font-weight: 700; }
+.player .artista { font-size: 13px; opacity: .65; margin-top: 2px; }
+.player .botoes { display: flex; gap: 8px; margin-top: 6px; margin-left: -6px; }
+.player .botoes button {
+  width: 32px; height: 28px; border-radius: 8px;
+  font-family: 'Segoe Fluent Icons', 'Segoe MDL2 Assets'; font-size: 16px;
+}
+.player .botoes button:hover { background: rgba(0, 0, 0, .08); }
+
+/* ---------- caixas ---------- */
+.caixa { display: flex; flex-direction: column; height: 100%; color: var(--text); }
+.caixa .barra {
+  height: 36px; flex: none; display: flex; align-items: center; gap: 8px;
+  padding: 0 12px 0 16px; cursor: pointer; font-size: 14px; font-weight: 700;
+}
+.caixa .barra .nome { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.caixa .barra .conta {
+  font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 9px;
+  background: var(--chip); min-width: 24px; text-align: center;
+}
+.caixa .barra .seta { display: grid; place-items: center; opacity: .75; }
+.caixa .barra .seta svg { width: 16px; height: 16px; transition: transform .2s ease; }
+.caixa.fechada .barra .seta svg { transform: rotate(-90deg); }
+.caixa .barra:hover { background: var(--chip); }
+.caixa [hidden] { display: none !important; }
+/* Lupa: aparece com o mouse na barra (e fica enquanto a busca está aberta nesta caixa). */
+.caixa .lupa {
+  display: grid; place-items: center; width: 24px; height: 24px; padding: 0; flex: none;
+  border: 0; border-radius: 7px; background: none; color: inherit; cursor: pointer;
+  opacity: 0; transition: opacity .15s ease;
+}
+.caixa .lupa svg { width: 15px; height: 15px; }
+.caixa .barra:hover .lupa, .caixa.buscando .lupa { opacity: .8; }
+.caixa .lupa:hover { opacity: 1; background: var(--chip); }
+.caixa .busca {
+  flex: 1; min-width: 0; height: 26px; padding: 0 10px; border-radius: 8px;
+  border: 1px solid var(--accent); background: var(--chip); color: var(--text);
+  font: inherit; font-size: 13px; font-weight: 600; outline: none; cursor: text;
+}
+.caixa .busca::placeholder { color: var(--text-soft); font-weight: 500; }
+.caixa .busca::-webkit-search-cancel-button { display: none; }
+/* Durante a busca: a contagem mostra os achados; caixa sem nada fica apagada. */
+.caixa.achou .barra .conta { background: var(--accent); color: var(--accent-text); }
+.caixa.nada:not(.buscando) { opacity: .45; }
+/* A barra de rolagem (4 px) fica sempre reservada: com ou sem ela, cabem as mesmas colunas que
+   layout.js conta (10 px à esquerda, 2 px + 4 px da barra à direita). */
+.caixa .grade {
+  flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; padding: 10px 2px 10px 10px;
+  display: grid; grid-template-columns: repeat(auto-fill, var(--cel-w)); grid-auto-rows: var(--cel-h);
+  justify-content: center; align-content: start;
+  border-top: 1px solid var(--chip);
+}
+.caixa.alvo .grade, .caixa.fechada.alvo .barra { background: var(--accent-soft); }
+.caixa .item { display: flex; flex-direction: column; align-items: center; padding-top: 6px; border-radius: 10px; }
+.caixa .item:hover { background: var(--chip); }
+.caixa .item.sel { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+.caixa .item.arrastando { opacity: .4; }
+.caixa .icone { width: var(--icone); height: var(--icone); object-fit: contain; flex: none; }
+/* No lugar do ícone enquanto ele não chega (ou se o Windows não tiver um): a inicial do nome. */
+.caixa .icone-letra {
+  display: grid; place-items: center; border-radius: 24%;
+  background: var(--chip); box-shadow: inset 0 0 0 1px var(--chip);
+  font-size: calc(var(--icone) * .44); font-weight: 700; line-height: 1; color: var(--text);
+}
+.caixa .rotulo {
+  margin-top: 4px; width: calc(var(--cel-w) - 8px);
+  font-size: 12px; font-weight: 500; line-height: 15px; text-align: center; word-break: break-word;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+.caixa .vazia { grid-column: 1 / -1; align-self: center; text-align: center; font-size: 13px; opacity: .6; padding-top: 30px; }
+.caixa .grade::-webkit-scrollbar { width: 4px; }
+.caixa .grade::-webkit-scrollbar-thumb { background: var(--chip); border-radius: 2px; }
+
+/* ---------- painel do sistema (outras telas) ---------- */
+.sistema {
+  display: flex; flex-direction: column; gap: 18px; padding: 30px 36px 34px;
+  font-variant-numeric: tabular-nums;
+}
+.sis-topo { display: flex; align-items: flex-end; justify-content: space-between; height: 72px; flex: none; }
+.sis-sobre {
+  font-size: 13px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: var(--text-soft);
+  display: flex; align-items: center; gap: 10px;
+}
+.sis-sobre::before { content: ''; width: 22px; height: 3px; border-radius: 2px; background: var(--accent); }
+.sis-nome { font-size: 32px; font-weight: 800; line-height: 1.15; letter-spacing: -.5px; margin-top: 4px; }
+.sis-sub { font-size: 15px; font-weight: 600; color: var(--text-soft); margin-top: 2px; }
+.sis-relogio { text-align: right; }
+.sis-hora { font-family: var(--font-clock), Consolas, monospace; font-size: 46px; font-weight: 700; line-height: 1; letter-spacing: -1px; }
+.sis-data { font-size: 15px; font-weight: 600; color: var(--text-soft); margin-top: 6px; }
+
+.sis-grade { position: absolute; }
+.sis-vazio { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-soft); font-size: 18px; font-weight: 600; }
+
+.sis-bloco {
+  position: absolute; overflow: hidden; container-type: size;
+  display: flex; flex-direction: column; gap: 14px; padding: 20px 22px;
+  border-radius: 26px; background: var(--tile); color: var(--card-text);
+  box-shadow: inset 0 0 0 1px var(--tile-line), 0 10px 30px rgba(0, 0, 0, .12);
+}
+/* Brilho do tema no canto, como uma luz atrás do vidro. */
+.sis-bloco::before {
+  content: ''; position: absolute; right: -80px; top: -110px; width: 280px; height: 280px; border-radius: 50%;
+  background: radial-gradient(circle, var(--glow), transparent 68%); pointer-events: none;
+}
+.sis-bloco > * { position: relative; }
+.sis-cab { display: flex; align-items: center; gap: 12px; flex: none; }
+.sis-ico {
+  width: 38px; height: 38px; border-radius: 12px; flex: none; display: grid; place-items: center;
+  background: var(--accent-soft); color: var(--accent);
+}
+.sis-ico svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sis-nomes { min-width: 0; }
+.sis-bloco-nome { font-size: 18px; font-weight: 800; }
+.sis-bloco-det { font-size: 13px; font-weight: 600; color: var(--card-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.sis-corpo { display: flex; align-items: center; gap: 22px; flex: 1; min-height: 0; }
+/* O anel acompanha o tamanho do bloco (aba Arrumar). */
+.sis-anel { position: relative; width: clamp(80px, min(46cqh, 30cqw), 190px); aspect-ratio: 1; flex: none; }
+.sis-anel svg { width: 100%; height: 100%; overflow: visible; }
+.sis-marcas { fill: none; stroke: var(--card-text-line); stroke-width: 5; }
+.sis-trilho { fill: none; stroke: var(--track); stroke-width: 11; }
+.sis-arco { fill: none; stroke-width: 11; stroke-linecap: round; transition: stroke-dashoffset .9s cubic-bezier(.16, 1, .3, 1); }
+.sis-anel-meio { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.sis-anel-valor { font-family: var(--font-clock), Consolas, monospace; font-size: clamp(22px, min(11cqh, 7cqw), 46px); font-weight: 800; line-height: 1; }
+.sis-anel-valor small { font-size: 18px; font-weight: 700; margin-left: 1px; color: var(--card-text-soft); }
+.sis-anel-rotulo { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--card-text-soft); margin-top: 4px; }
+
+.sis-dados { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.sis-dado-rotulo { font-size: 11.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--card-text-soft); }
+.sis-dado-valor { font-size: 19px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sis-barra { height: 6px; border-radius: 4px; background: var(--track); overflow: hidden; margin-top: 6px; }
+.sis-barra.grossa { height: 10px; border-radius: 6px; margin-top: 7px; }
+.sis-barra i {
+  display: block; height: 100%; width: 100%; border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent-soft), var(--accent));
+  transform: scaleX(0); transform-origin: 0 50%;
+  transition: transform .9s cubic-bezier(.16, 1, .3, 1);
+}
+.sis-barra i.cheio { background: linear-gradient(90deg, rgba(240, 90, 90, .35), #f05a5a); }
+
+/* Uso de cada núcleo lógico. */
+.sis-nucleos { display: flex; align-items: flex-end; gap: 3px; height: clamp(24px, 16cqh, 70px); flex: none; }
+.sis-nucleos span { flex: 1; height: 100%; border-radius: 4px; background: var(--track); display: flex; align-items: flex-end; overflow: hidden; }
+.sis-nucleos i {
+  display: block; width: 100%; height: 100%; border-radius: 4px; background: linear-gradient(0deg, var(--accent-soft), var(--accent));
+  transform: scaleY(.03); transform-origin: 50% 100%;
+  transition: transform .9s cubic-bezier(.16, 1, .3, 1);
+}
+
+.sis-graf { width: 100%; height: clamp(26px, 17cqh, 90px); flex: none; display: block; }
+.sis-linha-graf { stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.sis-linha-graf.sobe { stroke: var(--card-text-soft); stroke-dasharray: 4 3; }
+
+/* Unidades: uma coluna; com muitas (ou bloco largo), duas ou três. */
+.sis-discos { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr; gap: 12px 26px; align-content: start; overflow: hidden; }
+@container (min-width: 760px) { .sis-discos.muitas { grid-template-columns: 1fr 1fr; } }
+@container (min-width: 1100px) { .sis-discos.muitas { grid-template-columns: repeat(3, 1fr); } }
+.sis-disco { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.sis-letra {
+  width: 46px; height: 46px; border-radius: 14px; flex: none; display: grid; place-items: center;
+  font-family: var(--font-clock), Consolas, monospace; font-size: 18px; font-weight: 800;
+  background: var(--accent-soft); color: var(--card-text);
+}
+.sis-disco-meio { flex: 1; min-width: 0; }
+.sis-disco-txt { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sis-disco-pct { font-family: var(--font-clock), Consolas, monospace; font-size: 18px; font-weight: 800; width: 52px; text-align: right; }
+
+.sis-rede { display: flex; flex-direction: column; gap: 10px; flex: 1; min-height: 0; justify-content: center; }
+.sis-taxa { display: flex; align-items: center; gap: 14px; }
+.sis-seta {
+  width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  font-size: 20px; font-weight: 800; background: var(--accent); color: var(--accent-text);
+}
+.sis-taxa.sobe .sis-seta { background: var(--track); color: var(--card-text); }
+.sis-taxa-valor { font-family: var(--font-clock), Consolas, monospace; font-size: 26px; font-weight: 800; line-height: 1.1; }
+
+/* Bloco de mídia: GIF ou vídeo ocupando o bloco inteiro, com a borda e o brilho dos outros. */
+.sis-midia { padding: 0; background: var(--tile); }
+.sis-midia::before { display: none; }
+.sis-midia img, .sis-midia video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.sis-midia::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 0 0 1px var(--tile-line), inset 0 -60px 80px -40px rgba(0, 0, 0, .35);
+}
+.sis-midia.sem { display: grid; place-items: center; padding: 20px; text-align: center; color: var(--card-text-soft); font-weight: 600; }
+
+/* Blocos clicáveis: abrem a lista de processos. */
+.sis-bloco.clicavel { cursor: pointer; transition: transform .2s cubic-bezier(.16, 1, .3, 1), box-shadow .2s; }
+.sis-bloco.clicavel:hover { transform: translateY(-3px); box-shadow: inset 0 0 0 1.5px var(--accent-soft), 0 16px 36px rgba(0, 0, 0, .2); }
+.sis-bloco.clicavel:active { transform: translateY(-1px) scale(.995); }
+
+/* ---------- detalhe: processos (tipo gerenciador de tarefas) ---------- */
+/* Com o detalhe aberto, o painel por baixo some (só o vidro fica). */
+.sistema .sis-grade, .sistema .sis-topo { transition: opacity .2s ease; }
+.sistema.detalhe .sis-grade, .sistema.detalhe .sis-topo { opacity: 0; pointer-events: none; }
+.sis-det {
+  position: absolute; inset: 14px; z-index: 5; display: flex; flex-direction: column; gap: 12px;
+  padding: 22px 26px 16px; border-radius: 30px; background: var(--tile-solid); color: var(--card-text);
+  box-shadow: inset 0 0 0 1px var(--tile-line), 0 30px 80px rgba(0, 0, 0, .35);
+  opacity: 0; transform: scale(.97); transition: opacity .2s ease, transform .25s cubic-bezier(.16, 1, .3, 1);
+  overflow: hidden; pointer-events: none;
+}
+.sis-det.on { opacity: 1; transform: none; pointer-events: auto; }
+.sis-det::before {
+  content: ''; position: absolute; right: -120px; top: -160px; width: 420px; height: 420px; border-radius: 50%;
+  background: radial-gradient(circle, var(--glow), transparent 68%); pointer-events: none;
+}
+.sis-det > * { position: relative; }
+.sis-det-topo { display: flex; align-items: center; gap: 16px; flex: none; }
+.sis-det-voltar {
+  width: 44px; height: 44px; border-radius: 14px; flex: none; font-size: 22px; font-weight: 800;
+  background: var(--accent-soft); color: var(--card-text); transition: background-color .15s;
+}
+.sis-det-voltar:hover { background: var(--accent); color: var(--accent-text); }
+.sis-det-titulos { min-width: 0; flex: 1; }
+.sis-det-titulo { font-size: 24px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sis-det-sub { font-size: 13px; font-weight: 600; color: var(--card-text-soft); }
+.sis-det-abas { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--track); flex: none; }
+.sis-det-abas button { padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 700; color: var(--card-text-soft); transition: background-color .15s, color .15s; }
+.sis-det-abas button:hover { color: var(--card-text); }
+.sis-det-abas button.on { background: var(--accent); color: var(--accent-text); }
+
+.sis-det-linha {
+  display: grid; grid-template-columns: minmax(0, 1fr) 250px 250px 118px; align-items: center; gap: 22px;
+  padding: 8px 14px; border-radius: 12px; min-height: 46px;
+}
+/* Linhas fora da vista não são desenhadas nem animadas. */
+.sis-det-corpo .sis-det-linha { content-visibility: auto; contain-intrinsic-size: auto 50px; }
+.sis-det [hidden] { display: none; }
+.sis-det-linha.cab { min-height: 0; padding-bottom: 6px; border-bottom: 1px solid var(--tile-line); border-radius: 0; }
+.sis-det-col { text-align: left; font-size: 11.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--card-text-soft); }
+.sis-det-col.on, .sis-det-col:hover { color: var(--card-text); }
+.sis-det-col .seta { color: var(--accent); letter-spacing: 0; }
+.sis-det-corpo { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 0 6px; }
+.sis-det-corpo::-webkit-scrollbar { width: 8px; }
+.sis-det-corpo::-webkit-scrollbar-thumb { background: var(--track); border-radius: 4px; }
+.sis-det-corpo .sis-det-linha:nth-child(odd) { background: rgba(127, 127, 127, .05); }
+.sis-det-corpo .sis-det-linha:hover { background: var(--accent-soft); }
+.sis-det-nome { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 16px; font-weight: 700; }
+.sis-det-nome .n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sis-det-nome .qtd { flex: none; padding: 1px 7px; border-radius: 8px; font-size: 12px; font-weight: 800; background: var(--track); color: var(--card-text-soft); }
+.sis-det-val { min-width: 0; }
+.sis-det-val .t { font-family: var(--font-clock), Consolas, monospace; font-size: 15px; font-weight: 700; color: var(--card-text-soft); }
+.sis-det-val.prim .t { color: var(--card-text); font-size: 16px; }
+.sis-det-val .sis-barra { height: 4px; margin-top: 5px; }
+.sis-det-val:not(.prim) .sis-barra i { opacity: .55; }
+.sis-det-fim {
+  justify-self: end; padding: 6px 12px; border-radius: 10px; font-size: 13px; font-weight: 700;
+  color: var(--card-text-soft); background: var(--track); opacity: 0; transition: opacity .15s, background-color .15s, color .15s;
+}
+.sis-det-linha:hover .sis-det-fim, .sis-det-fim.conf { opacity: 1; }
+.sis-det-fim:hover:not(:disabled) { background: #e5484d; color: #fff; }
+.sis-det-fim.conf { background: #e5484d; color: #fff; }
+.sis-det-fim:disabled { cursor: default; opacity: 0 !important; }
+.sis-det-aviso {
+  position: absolute; left: 50%; bottom: 18px; transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+  padding: 8px 16px; border-radius: 12px; font-size: 14px; font-weight: 700;
+  background: var(--accent); color: var(--accent-text); box-shadow: 0 10px 30px rgba(0, 0, 0, .3);
+  transition: opacity .2s, transform .25s cubic-bezier(.16, 1, .3, 1);
+}
+.sis-det-aviso.on { opacity: 1; transform: translate(-50%, 0); }
+.sis-det-aviso.ruim { background: #e5484d; color: #fff; }

@@ -1,0 +1,14 @@
+{
+  "manifest_version": 2,
+  "name": "Escuro do Vitral",
+  "version": "1.0.0",
+  "description": "Modo escuro bonito, ligado site por site: no Pinterest usa o tema escuro do próprio design system dele; nos outros sites troca as cores sem inverter imagens nem ícones.",
+  "browser_specific_settings": { "gecko": { "id": "escuro@vitral.local", "strict_min_version": "128.0" } },
+  "permissions": ["storage", "tabs", "<all_urls>"],
+  "background": { "scripts": ["sites.js", "temas/pinterest.js", "background.js"], "persistent": true },
+  "browser_action": { "default_title": "Escuro do Vitral", "default_popup": "popup/popup.html", "default_icon": "icons/escuro.svg" },
+  "commands": {
+    "alternar": { "suggested_key": { "default": "Alt+Shift+E" }, "description": "Liga ou desliga o modo escuro neste site" }
+  },
+  "icons": { "48": "icons/escuro.svg", "96": "icons/escuro.svg" }
+}

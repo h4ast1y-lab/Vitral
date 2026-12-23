@@ -1,0 +1,54 @@
+{
+  "manifest_version": 2,
+  "name": "Corretor do Vitral",
+  "version": "1.0.0",
+  "description": "Corretor de português do Brasil que roda no seu computador: ortografia (dicionário VERO/Hunspell) e gramática (regras), sem inteligência artificial e sem mandar seu texto para servidores.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "corretor@vitral.local",
+      "strict_min_version": "128.0"
+    }
+  },
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "background": {
+    "scripts": [
+      "lib/ortografia.js",
+      "lib/comuns.js",
+      "lib/gramatica.js",
+      "lib/corretor.js",
+      "background.js"
+    ],
+    "persistent": true
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "css": [
+        "content.css"
+      ],
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "browser_action": {
+    "default_title": "Corretor do Vitral",
+    "default_popup": "popup/popup.html",
+    "default_icon": "icons/corretor.svg"
+  },
+  "icons": {
+    "48": "icons/corretor.svg",
+    "96": "icons/corretor.svg"
+  },
+  "web_accessible_resources": [
+    "onda.svg"
+  ]
+}

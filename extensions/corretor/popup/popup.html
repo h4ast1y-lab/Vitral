@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header>
+    <img src="../icons/corretor.svg" alt="" width="28" height="28">
+    <div><h1>Corretor do Vitral</h1><p class="sub">Português do Brasil · roda no seu computador</p></div>
+  </header>
+  <label class="linha"><span><b>Corrigir neste site</b><small id="site"></small></span><input type="checkbox" id="neste"></label>
+  <label class="linha"><span><b>Corretor ligado</b><small>Em todos os sites</small></span><input type="checkbox" id="ligado"></label>
+  <h2>O que conferir</h2>
+  <label class="linha"><span><i class="cor orto"></i>Ortografia</span><input type="checkbox" data-cat="ortografia"></label>
+  <label class="linha"><span><i class="cor gram"></i>Gramática</span><input type="checkbox" data-cat="gramatica"></label>
+  <label class="linha"><span><i class="cor gram"></i>Pontuação e espaços</span><input type="checkbox" data-cat="pontuacao"></label>
+  <label class="linha"><span><i class="cor esti"></i>Estilo (redundâncias, gerundismo)</span><input type="checkbox" data-cat="estilo"></label>
+  <label class="linha"><span><i class="cor esti"></i>Maiúscula no começo da frase</span><input type="checkbox" data-cat="maiusculas"></label>
+  <label class="linha"><span>Aceitar jeito de conversa <small>vc, pq, blz, kkkk, tá, pra</small></span><input type="checkbox" id="abreviacoes"></label>
+  <h2>Meu dicionário <small id="nPalavras"></small></h2>
+  <div id="palavras" class="palavras"></div>
+  <h2 id="tituloRegras" hidden>Regras desligadas</h2>
+  <div id="regras" class="palavras"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,170 @@
+/* Bloco da rotina (tarefas.mjs), no palco, no lugar e no tamanho da agenda do calendário. Medidas em
+   pixels da tela de referência (1920x1080). As cores chegam como variáveis do tema, no próprio .tf.
+   Elementos que entram com animação não usam opacity no CSS: a animação termina em 1. */
+
+[hidden] { display: none !important; }
+/* Aberto, o fundo escurecido recebe o clique (que fecha o bloco), como na agenda. */
+body.tarefas-aberto .palco-dim { pointer-events: auto; }
+/* O fundo atrás da rotina escurece um pouco mais que o da agenda (card.css), para a rotina se destacar. */
+body.tarefas-aberto .palco-dim { background: radial-gradient(120% 95% at 50% 46%, rgba(6, 7, 12, .68), rgba(6, 7, 12, .88)); }
+
+.tf {
+  position: absolute; overflow: hidden; pointer-events: auto; color: var(--ink);
+  background: var(--card-2); will-change: transform; isolation: isolate;
+}
+.tf svg { display: block; width: 100%; height: 100%; }
+:where(.tf) button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+.tf button:focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
+
+/* A imagem da galeria fica de fundo, desfocada, coberta por um véu na cor do cartão. */
+.tf-foto { position: absolute; inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); object-fit: cover; z-index: 0; }
+/* A cópia já desfocada (tarefas.mjs) aparece por cima da nítida: só a opacidade muda, sem refazer o
+   desfoque a cada quadro. */
+.tf-foto-desfocada { will-change: opacity; }
+.tf-veu { position: absolute; inset: 0; z-index: 1; background: var(--card); }
+.tf-corpo {
+  position: absolute; inset: 0; z-index: 2; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 24px;
+  padding: 34px 40px 32px;
+}
+
+/* ---------- cabeçalho ---------- */
+.tf-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.tf-kicker { font-size: 14px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent); }
+.tf-titulo { font-size: 50px; font-weight: 800; letter-spacing: -1.3px; line-height: 1.05; margin-top: 6px; }
+.tf-sub { font-size: 18px; color: var(--ink-2); margin-top: 4px; }
+.tf-acoes { display: flex; align-items: center; gap: 14px; }
+.tf-tabs { display: flex; gap: 4px; padding: 5px; border-radius: 999px; background: var(--fill-2); }
+.tf-tab { border-radius: 999px; font-size: 16px; font-weight: 600; color: var(--ink-2); transition: background-color .2s ease, color .2s ease; }
+.tf-tab:hover { color: var(--ink); }
+.tf-tab.on { background: var(--accent); color: var(--accent-text); }
+.tf-dias .tf-dia { width: 44px; height: 40px; text-align: center; position: relative; }
+.tf-dia.hoje:not(.on)::after { content: ''; position: absolute; left: 50%; bottom: 4px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent); }
+.tf-fechar { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: var(--fill-2); transition: background-color .2s ease, transform .2s ease; }
+.tf-fechar svg { width: 20px; height: 20px; }
+.tf-fechar:hover { background: var(--fill-3); }
+.tf-fechar:active { transform: scale(.92); }
+
+/* ---------- meio: as três partes do dia e a lateral ---------- */
+.tf-meio { display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 24px; min-height: 0; }
+.tf-grade { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; min-height: 0; }
+.tf-col { display: flex; flex-direction: column; min-height: 0; padding: 16px 12px 12px; border-radius: 22px; background: var(--fill); }
+.tf-col.com-agora { box-shadow: inset 0 0 0 1.5px var(--accent-line); }
+.tf-col-head { display: flex; align-items: baseline; gap: 9px; margin: 0 6px 10px; flex: none; }
+.tf-col-icon { width: 22px; height: 22px; color: var(--accent); align-self: center; flex: none; }
+.tf-col-nome { font-size: 19px; font-weight: 700; }
+.tf-col-faixa { font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; flex: 1; }
+.tf-conta { font-size: 13px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.tf-lista { list-style: none; margin: 0; padding: 0; flex: 1; min-height: 0; overflow-y: auto; }
+
+/* Um item: [feito] [hora, largura fixa: início em cima, fim embaixo] [título e detalhe] [apagar]. */
+.tf-item {
+  display: grid; grid-template-columns: 22px 48px minmax(0, 1fr) 26px; align-items: start; column-gap: 10px;
+  padding: 9px 8px; border-radius: 14px; font-size: 16px; position: relative;
+}
+.tf-item.sem-check { grid-template-columns: 48px minmax(0, 1fr) 26px; }
+.tf-item:hover { background: var(--fill-2); }
+.tf-item.agora { background: var(--accent-soft); }
+.tf-item.agora::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 2px; background: var(--accent); }
+.tf-item.editando { grid-template-columns: minmax(0, 1fr); }
+.tf-check {
+  width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink-3);
+  transition: box-shadow .2s ease, background-color .2s ease;
+}
+.tf-check:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+.tf-item.feita .tf-check { background: var(--accent); box-shadow: none; position: relative; }
+.tf-item.feita .tf-check::after {
+  content: ''; position: absolute; left: 8px; top: 4px; width: 5px; height: 10px;
+  border: solid var(--accent-text); border-width: 0 2.4px 2.4px 0; transform: rotate(45deg);
+}
+.tf-faixa { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; white-space: nowrap; padding-top: 2px; }
+.tf-faixa b { font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+.tf-faixa span { font-size: 12.5px; line-height: 1.3; color: var(--ink-3); }
+.tf-item.agora .tf-faixa span { color: var(--ink-2); }
+.tf-texto { min-width: 0; cursor: text; line-height: 1.3; overflow-wrap: break-word; }
+.tf-item-titulo { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; padding-top: 2px; }
+.tf-item-det { font-size: 13.5px; color: var(--ink-2); margin-top: 3px; }
+.tf-agora-chip { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-text); }
+.tf-item.feita .tf-item-titulo, .tf-item.feita .tf-item-det { color: var(--ink-3); text-decoration: line-through; }
+.tf-item.feita .tf-faixa b { color: var(--ink-3); }
+.tf-vazio { padding: 10px 8px; font-size: 14px; color: var(--ink-3); font-style: italic; }
+.tf-apagar { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; color: var(--ink-3); opacity: 0; transition: opacity .15s ease, background-color .15s ease; }
+.tf-apagar svg { width: 14px; height: 14px; }
+.tf-item:hover .tf-apagar, .tf-apagar:focus-visible { opacity: 1; }
+.tf-apagar:hover { background: var(--fill-3); color: var(--ink); }
+.tf-editar {
+  width: 100%; height: 38px; border: 0; outline: none; font: inherit; font-size: 15px; color: var(--ink);
+  background: var(--fill-2); border-radius: 10px; padding: 0 10px; box-shadow: inset 0 0 0 1.5px var(--accent-line);
+}
+.tf-add { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 0 10px; height: 42px; border-radius: 13px; background: var(--fill-2); flex: none; cursor: text; }
+.tf-add-icon { width: 16px; height: 16px; color: var(--ink-3); flex: none; }
+.tf-novo { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 15px; outline: none; }
+.tf-novo::placeholder { color: var(--ink-3); }
+.tf-add:focus-within { box-shadow: inset 0 0 0 1.5px var(--accent-line); }
+
+/* ---------- lateral ---------- */
+/* overflow-x: as peças entram deslizando de lado; sem isto uma barra horizontal piscava embaixo. */
+.tf-lado { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-x: hidden; overflow-y: auto; padding-right: 2px; }
+.tf-lado > section { flex: none; padding: 16px 18px; border-radius: 20px; background: var(--fill); }
+.tf-lado-titulo { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); margin-bottom: 8px; }
+
+/* Agora */
+.tf-lado > .tf-agora { background: var(--accent-soft); padding: 18px 20px; }
+.tf-agora.livre { background: var(--fill); }
+.tf-agora-rotulo { font-size: 13px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.tf-agora-titulo { font-size: 28px; font-weight: 800; letter-spacing: -.5px; line-height: 1.15; margin-top: 6px; }
+.tf-agora-det { font-size: 15px; color: var(--ink-2); margin-top: 4px; line-height: 1.35; }
+.tf-agora-hora { font-size: 15px; font-weight: 600; margin-top: 10px; font-variant-numeric: tabular-nums; }
+.tf-agora-barra { height: 6px; border-radius: 3px; background: var(--fill-2); overflow: hidden; margin-top: 10px; }
+.tf-agora-barra i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; transition: transform .5s cubic-bezier(.16, 1, .3, 1); }
+.tf-agora-depois { font-size: 14px; color: var(--ink-2); margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+
+/* Progresso do dia */
+.tf-resumo { font-size: 15px; color: var(--ink-2); }
+.tf-barra { height: 6px; border-radius: 3px; background: var(--fill-2); overflow: hidden; margin-top: 10px; }
+.tf-barra i { display: block; height: 100%; border-radius: 3px; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; transition: transform .5s cubic-bezier(.16, 1, .3, 1); }
+
+/* Nota do dia */
+.tf-obs {
+  width: 100%; border: 0; outline: none; font: inherit; font-size: 15px; color: var(--ink);
+  background: var(--fill-2); padding: 9px 11px; border-radius: 11px;
+}
+.tf-obs::placeholder { color: var(--ink-3); font-style: italic; }
+.tf-obs:focus { box-shadow: inset 0 0 0 1.5px var(--accent-line); }
+
+/* Da agenda: ficou para trás e hoje */
+.tf-atras-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.tf-atras-titulo { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.tf-atras-todas { font-size: 13px; font-weight: 600; color: var(--accent); }
+.tf-atras-todas:hover { text-decoration: underline; }
+.tf-atras-lista { display: grid; gap: 2px; max-height: 150px; overflow-y: auto; }
+.tf-atras-item { display: flex; align-items: center; gap: 10px; min-height: 34px; font-size: 15px; }
+.tf-atras-item .tf-texto { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
+.tf-quando { font-size: 13px; color: var(--ink-2); flex: none; }
+.tf-trazer { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--accent); color: var(--accent-text); transition: transform .2s ease; }
+.tf-trazer svg { width: 16px; height: 16px; }
+.tf-trazer:hover { transform: translateX(2px); }
+.tf-agenda .tf-lista { max-height: 200px; }
+.tf-item.tf-ag { grid-template-columns: 22px minmax(0, 1fr) auto auto; align-items: center; padding: 6px 4px; font-size: 15px; }
+.tf-item.tf-ag.sem-check { grid-template-columns: minmax(0, 1fr) auto auto; padding-left: 8px; }
+.tf-item.tf-ag .tf-texto { cursor: pointer; }
+.tf-item.tf-ag.sem-check .tf-texto { cursor: default; }
+.tf-item.tf-ag.feita .tf-texto { color: var(--ink-3); text-decoration: line-through; }
+.tf-hora { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.tf-rep { width: 14px; height: 14px; color: var(--ink-3); }
+
+/* Copiar e a dica */
+.tf-lado > .tf-ferramentas { background: none; padding: 4px 2px; }
+.tf-copiar { font-size: 14px; font-weight: 600; color: var(--ink-2); padding: 8px 14px; border-radius: 999px; background: var(--fill-2); }
+.tf-copiar:hover, .tf-copiar.on { color: var(--ink); background: var(--fill-3); }
+.tf-copiar-dias { display: grid; gap: 10px; margin-top: 10px; padding: 14px; border-radius: 16px; background: var(--fill); }
+.tf-copiar-rotulo { font-size: 14px; color: var(--ink-2); }
+.tf-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tf-chip { font-size: 14px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: var(--fill-2); color: var(--ink-2); }
+.tf-chip:hover { color: var(--ink); }
+.tf-chip.on { background: var(--accent-soft); color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--accent-line); }
+.tf-chip-ok { justify-self: start; background: var(--accent); color: var(--accent-text); }
+.tf-chip-ok:disabled { opacity: .5; cursor: default; }
+.tf-dica { font-size: 13px; line-height: 1.45; color: var(--ink-3); margin: 12px 2px 0; }
+
+.tf ::-webkit-scrollbar { width: 6px; }
+.tf ::-webkit-scrollbar-thumb { background: var(--fill-3); border-radius: 3px; }

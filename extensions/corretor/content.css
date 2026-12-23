@@ -1,0 +1,100 @@
+/* Corretor do Vitral: camada dos sublinhados e cartão de sugestões. Os nomes são próprios do Vitral
+   e tudo começa com "all: initial" para o estilo do site não vazar para cá. */
+vitral-corretor, vitral-corretor-camada, vitral-corretor-espelho, vitral-corretor-marca,
+vitral-corretor-cartao, vitral-corretor-titulo, vitral-corretor-msg, vitral-corretor-sugestoes, vitral-corretor-acoes, vitral-corretor-botao {
+  all: initial;
+}
+/* !important também aqui: o estilo que o site dá aos popovers dele ([popover]) venceria o de cima. */
+vitral-corretor {
+  all: initial !important;
+  position: fixed !important; inset: 0 !important; pointer-events: none !important; z-index: 2147483646 !important;
+  display: block !important; overflow: visible !important; width: 0 !important; height: 0 !important;
+}
+/* A camada sobe como popover: o escurecido que o site põe atrás das janelas dele não vale para ela. */
+vitral-corretor::backdrop { display: none !important; }
+vitral-corretor-camada {
+  position: fixed !important; display: block; overflow: hidden !important; pointer-events: none !important;
+}
+vitral-corretor-espelho {
+  position: absolute !important; left: 0 !important; top: 0 !important; display: block !important;
+  overflow: hidden !important; visibility: hidden !important; color: transparent !important; pointer-events: none !important;
+}
+vitral-corretor-trecho {
+  display: inline !important; font: inherit !important; white-space: inherit !important; letter-spacing: inherit !important;
+  margin: 0 !important; padding: 0 !important; border: 0 !important; background: none !important;
+  color: transparent !important; visibility: hidden !important; pointer-events: none !important;
+}
+vitral-corretor-marca {
+  position: absolute !important; display: none; height: 4px !important; pointer-events: none !important;
+  --c: #e5484d;
+  /* Onda desenhada por um SVG usado como máscara: a cor vem de --c. */
+  background-color: var(--c) !important;
+  mask: url("onda.svg") 0 0 / 6px 4px repeat-x !important;
+  opacity: .95;
+  animation: vitral-corretor-surge .22s ease-out;
+}
+@keyframes vitral-corretor-surge { from { opacity: 0; } }
+vitral-corretor-marca[data-tipo="gramatica"] { --c: #3e8bff; }
+vitral-corretor-marca[data-tipo="pontuacao"] { --c: #3e8bff; }
+vitral-corretor-marca[data-tipo="estilo"], vitral-corretor-marca[data-tipo="maiusculas"] { --c: #e2a336; }
+
+/* Aparece e some aos poucos. Fechado, continua na página só que invisível: assim a saída também anima. */
+vitral-corretor-cartao {
+  position: fixed !important; display: block !important; z-index: 2147483647 !important;
+  visibility: hidden; opacity: 0; transform: translateY(5px); pointer-events: none;
+  transition: opacity .14s ease-out, transform .18s ease-out, visibility .18s;
+  box-sizing: border-box !important; width: max-content !important; min-width: 220px !important; max-width: 340px !important;
+  padding: 12px 14px 10px !important; border-radius: 14px !important;
+  background: rgba(30, 28, 40, .96) !important; color: #ecebf3 !important;
+  border: 1px solid rgba(255, 255, 255, .12) !important;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, .38), 0 2px 8px rgba(0, 0, 0, .25) !important;
+  font: 13px/1.4 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif !important;
+  cursor: default !important; user-select: none !important;
+  --c: #ff6b70;
+}
+/* O "all: initial" do começo tornaria as partes visíveis (e clicáveis) mesmo com o cartão fechado. */
+vitral-corretor-cartao * { visibility: inherit !important; pointer-events: inherit !important; }
+vitral-corretor-cartao.aberto {
+  visibility: visible; opacity: 1; transform: none; pointer-events: auto;
+  transition: opacity .16s ease-out, transform .24s cubic-bezier(.2, .8, .2, 1), visibility 0s;
+}
+vitral-corretor-cartao[data-tipo="gramatica"], vitral-corretor-cartao[data-tipo="pontuacao"] { --c: #6aa8ff; }
+vitral-corretor-cartao[data-tipo="estilo"], vitral-corretor-cartao[data-tipo="maiusculas"] { --c: #f0b44c; }
+vitral-corretor-titulo {
+  display: flex !important; align-items: center !important; gap: 7px !important;
+  font: 600 11px/1.2 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif !important;
+  letter-spacing: .06em !important; text-transform: uppercase !important; color: #a9a6bb !important; margin-bottom: 6px !important;
+}
+vitral-corretor-titulo::before {
+  content: "" !important; width: 8px !important; height: 8px !important; border-radius: 50% !important; background: var(--c) !important; display: block !important;
+}
+vitral-corretor-msg {
+  display: block !important; font: 13px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif !important;
+  color: #ecebf3 !important; margin-bottom: 10px !important; white-space: normal !important;
+}
+vitral-corretor-msg.vazio { color: #a9a6bb !important; margin: 0 0 4px !important; }
+vitral-corretor-sugestoes { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; margin-bottom: 10px !important; }
+vitral-corretor-botao {
+  display: inline-block !important; cursor: pointer !important; border-radius: 9px !important;
+  font: 13px/1.2 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif !important;
+  transition: background-color .15s ease-out, color .15s ease-out, filter .15s ease-out;
+}
+vitral-corretor-botao.sug {
+  padding: 6px 11px !important; background: var(--c) !important; color: #15131c !important; font-weight: 600 !important;
+}
+vitral-corretor-botao.sug:hover { filter: brightness(1.12) !important; }
+/* Só a primeira sugestão (a mais provável) é cheia; as outras ficam com contorno. */
+vitral-corretor-botao.sug ~ vitral-corretor-botao.sug {
+  background: transparent !important; color: #ecebf3 !important; font-weight: 500 !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18) !important;
+}
+vitral-corretor-botao.sug ~ vitral-corretor-botao.sug:hover { background: rgba(255, 255, 255, .08) !important; filter: none !important; }
+vitral-corretor-acoes {
+  display: flex !important; gap: 4px !important; border-top: 1px solid rgba(255, 255, 255, .09) !important; padding-top: 7px !important; margin: 0 -6px !important;
+}
+vitral-corretor-botao.acao { padding: 5px 8px !important; color: #b9b6c9 !important; font-size: 12px !important; }
+vitral-corretor-botao.acao:hover { background: rgba(255, 255, 255, .08) !important; color: #fff !important; }
+@media (prefers-reduced-motion: reduce) {
+  vitral-corretor-marca { animation: none; }
+  vitral-corretor-cartao, vitral-corretor-cartao.aberto, vitral-corretor-botao { transition: none; }
+}

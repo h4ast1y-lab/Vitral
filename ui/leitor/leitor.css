@@ -1,0 +1,543 @@
+/* Leitor do Vitral: a mesa de vidro com as páginas no meio. Cores do tema ativo (leitor.mjs troca as
+   variáveis): --frame é o vidro da mesa, --card os cartões (barra, painel, notas). */
+:root {
+  --frame: #24232e;
+  --frame-text: #f1f0f7;
+  --card: #1c1c22;
+  --card-text: #ffffff;
+  --fonte: var(--font-ui);
+  --vidro: color-mix(in srgb, var(--card) 82%, transparent);
+  --vidro-borda: color-mix(in srgb, var(--card-text) 12%, transparent);
+  --sombra: 0 10px 34px rgba(0, 0, 0, .32), 0 2px 8px rgba(0, 0, 0, .18);
+  --suave: cubic-bezier(.2, .8, .2, 1); /* chega rápido e assenta devagar */
+  font-family: var(--fonte);
+}
+body {
+  background: color-mix(in srgb, var(--frame) 78%, transparent);
+  color: var(--frame-text);
+  user-select: none;
+}
+
+/* ---------- mesa ---------- */
+.mesa {
+  position: fixed; inset: 0; overflow: hidden; outline: none; cursor: default;
+  touch-action: none;
+}
+/* A grade de pontos: camada própria que só desliza com a mesa (mesa.mjs, moverGrade). */
+.mesa > .grade {
+  position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform;
+  background-image: radial-gradient(circle, color-mix(in srgb, var(--frame-text) 13%, transparent) 1px, transparent 1.4px);
+  background-size: 28px 28px;
+}
+.mesa.arrastando, .mesa.arrastando * { cursor: grabbing !important; }
+.mesa.mao, .mesa.espaco { cursor: grab; }
+.mesa.mao .textLayer, .mesa.espaco .textLayer { pointer-events: none; }
+.mundo { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+/* Camada própria: rolar só a desloca. "refazer" a solta por um quadro, para redesenhar depois de um zoom. */
+.mundo { will-change: transform; }
+.mundo.refazer { will-change: auto; }
+.folhas, .notas { position: absolute; left: 0; top: 0; }
+
+.pagina {
+  position: absolute; background: #fff; border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .18), 0 8px 30px rgba(0, 0, 0, .22);
+  --total-scale-factor: 1.3333333;
+  --scale-factor: 1.3333333;
+  --user-unit: 1;
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+}
+.pagina canvas.folha { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+/* No zoom exato da tela, a folha é copiada pixel a pixel (sem a suavização que borra as letras). */
+.pagina canvas.folha.nitida { image-rendering: pixelated; }
+.pagina .numero {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 40px; font-weight: 600;
+  color: rgba(0, 0, 0, .08); pointer-events: none;
+}
+.pagina.pronta .numero { display: none; }
+/* Cor da página: sépia e noite só mexem na imagem da folha (o texto selecionável fica igual). */
+body.sepia .pagina { background: #f4ecd8; }
+body.sepia .pagina canvas.folha { filter: sepia(.32) saturate(1.15) brightness(.97) contrast(.98); }
+/* Noite: branco vira #141414 e o preto vira #ebebeb (contraste alto, sem o branco puro que ofusca). */
+body.noite .pagina { background: #141414; }
+body.noite .pagina canvas.folha { filter: invert(.92) hue-rotate(180deg); }
+
+/* Camada de texto do pdf.js (regras vindas do pdf_viewer.css, licença Apache 2.0). */
+.textLayer {
+  color-scheme: only light; position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1;
+  line-height: 1; letter-spacing: normal; word-spacing: normal; text-size-adjust: none; forced-color-adjust: none;
+  transform-origin: 0 0; caret-color: CanvasText; z-index: 2; user-select: none;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; user-select: text; }
+.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) {
+  z-index: 1; --font-height: 0; font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1; --rotate: 0deg; transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent { display: contents; }
+.textLayer span[role="img"] { user-select: none; cursor: default; }
+.textLayer ::selection { background: color-mix(in srgb, var(--accent) 38%, transparent); color: transparent; }
+.textLayer br::selection { background: transparent; }
+.textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
+.textLayer.selecting .endOfContent { top: 0; }
+
+/* Grifos e achados da busca: entre a folha e o texto. */
+/* A camada inteira se mistura com a folha (multiply): o texto preto continua preto sob o grifo. */
+.grifos, .achados { position: absolute; inset: 0; pointer-events: none; z-index: 1; mix-blend-mode: multiply; }
+/* Vazias, nem entram na mistura de cores (cada uma custaria uma camada extra por página). */
+.grifos:empty, .achados:empty { display: none; }
+body.noite .grifos, body.noite .achados { mix-blend-mode: screen; }
+.grifo { position: absolute; border-radius: 2px; background: color-mix(in srgb, var(--c) 72%, transparent); }
+.grifo.sublinhado, .grifo.riscado { background: none; }
+.grifo.sublinhado::after, .grifo.riscado::after {
+  content: ""; position: absolute; left: 0; right: 0; height: max(1.6px, 9%); border-radius: 2px;
+  background: color-mix(in srgb, var(--c) 80%, #000 20%);
+}
+.grifo.sublinhado::after { bottom: -1px; }
+.grifo.riscado::after { top: 52%; }
+body.noite .grifo { background: color-mix(in srgb, var(--c) 45%, transparent); }
+.grifo.sel, .grifo.aceso { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--c) 80%, #000 20%); }
+.grifo.piscar { animation: piscar 1.1s ease-out 2; }
+@keyframes piscar { 50% { filter: brightness(.75) saturate(1.6); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 70%, transparent); } }
+.achado { position: absolute; border-radius: 2px; background: rgba(255, 150, 0, .32); }
+.achado.atual { background: rgba(255, 90, 0, .55); box-shadow: 0 0 0 2px rgba(255, 110, 0, .8); }
+.ponto-alvo { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 2px #fff; z-index: 3; pointer-events: none; }
+
+/* Links do PDF. */
+.links { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.links a { position: absolute; pointer-events: auto; cursor: pointer; border-radius: 2px; }
+.links a:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
+.mesa.mao .links a, .mesa.espaco .links a { pointer-events: none; }
+
+/* ---------- setas ---------- */
+.setas { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.setas .seta { fill: none; stroke: var(--c); stroke-width: 1.8; stroke-linecap: round; opacity: .92; }
+.setas .ponta { fill: var(--c); stroke: none; }
+.setas .toque { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+.setas g.sel .seta { stroke-width: 3; opacity: 1; }
+.setas g:hover .seta { stroke-width: 2.6; }
+.setas.viva .seta { stroke-dasharray: 6 5; }
+
+/* ---------- notas ---------- */
+.nota {
+  position: absolute; min-height: 30px; border-radius: 9px; padding: 8px 11px 8px 14px;
+  background: color-mix(in srgb, var(--c) 16%, var(--card));
+  color: var(--card-text); font-size: 14px; line-height: 1.38;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .2), 0 8px 22px rgba(0, 0, 0, .22);
+  border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+  cursor: grab; z-index: 1;
+}
+.nota::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; border-radius: 9px 0 0 9px; background: var(--c); }
+.nota.sel { box-shadow: 0 0 0 2px var(--c), 0 10px 28px rgba(0, 0, 0, .3); z-index: 2; }
+.nota.aceso { box-shadow: 0 0 0 2px var(--c), 0 10px 28px rgba(0, 0, 0, .3); }
+.nota.movendo { cursor: grabbing; opacity: .93; z-index: 3; }
+.nota-txt { outline: none; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.38em; user-select: text; cursor: grab; }
+.nota.editando .nota-txt { cursor: text; }
+.nota-txt:empty::before { content: attr(data-vazio); opacity: .5; }
+.nota-alca {
+  position: absolute; width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--card); background: var(--c);
+  right: -8px; top: 50%; margin-top: -7px; padding: 0; cursor: crosshair; opacity: 0; transition: opacity .12s, transform .12s; z-index: 2;
+}
+.nota-alca.esq { right: auto; left: -8px; }
+.nota:hover .nota-alca, .nota.sel .nota-alca { opacity: 1; }
+.nota-alca:hover { transform: scale(1.3); }
+.nota-larg { position: absolute; right: -4px; top: 6px; bottom: 6px; width: 8px; cursor: ew-resize; z-index: 1; }
+.nota.piscar { animation: piscarNota 1s ease-out 2; }
+@keyframes piscarNota { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 60%, transparent), 0 10px 28px rgba(0, 0, 0, .3); } }
+
+/* ---------- barra de cima ---------- */
+.barra {
+  position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 20; max-width: calc(100vw - 20px);
+  display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 14px;
+  background: var(--vidro); border: 1px solid var(--vidro-borda); box-shadow: var(--sombra);
+  backdrop-filter: blur(18px) saturate(1.3); color: var(--card-text);
+  -webkit-app-region: drag; transition: opacity .24s ease-out, transform .28s var(--suave);
+}
+.barra button, .barra input, .barra label { -webkit-app-region: no-drag; }
+.barra .grupo { display: flex; align-items: center; gap: 2px; }
+.barra .grupo + .grupo, .barra .titulo + .grupo { padding-left: 6px; border-left: 1px solid var(--vidro-borda); }
+.pegador { display: grid; place-items: center; width: 30px; height: 30px; cursor: grab; }
+.titulo { font-weight: 600; font-size: 13px; max-width: 26vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px; opacity: .92; }
+.ico {
+  display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 9px; padding: 0;
+  background: none; color: inherit; cursor: pointer; transition: background .12s;
+}
+.ico:hover { background: color-mix(in srgb, var(--card-text) 11%, transparent); }
+.ico.on { background: var(--accent); color: var(--accent-text); }
+.ico:disabled { opacity: .35; cursor: default; background: none; }
+.ico.fechar:hover { background: #d63d4d; color: #fff; }
+.zoom { font: inherit; font-size: 12.5px; font-variant-numeric: tabular-nums; min-width: 52px; height: 32px; border: 0; border-radius: 9px; background: none; color: inherit; cursor: pointer; }
+.zoom:hover { background: color-mix(in srgb, var(--card-text) 11%, transparent); }
+.pagina-campo { display: flex; align-items: center; gap: 4px; color: inherit; font-size: 12.5px; padding: 0 2px; font-variant-numeric: tabular-nums; }
+.pagina-campo input {
+  width: 46px; text-align: center; font: inherit; color: inherit; padding: 5px 4px; border-radius: 8px;
+  border: 1px solid var(--vidro-borda); background: color-mix(in srgb, var(--card-text) 6%, transparent); outline: none;
+}
+.pagina-campo input:focus { border-color: var(--accent); }
+.pagina-campo span { opacity: .7; white-space: nowrap; }
+body.sem-doc .so-doc { display: none; }
+body.foco .barra { opacity: 0; transform: translate(-50%, -70px); pointer-events: none; }
+body.foco.mostrar-barra .barra { opacity: 1; transform: translateX(-50%); pointer-events: auto; }
+@media (max-width: 1100px) { .titulo { display: none; } }
+@media (max-width: 860px) { #bLargura, #bPaginaInteira, #bLeitura { display: none; } }
+
+/* ---------- painel ---------- */
+.painel {
+  position: fixed; left: 10px; top: 64px; bottom: 10px; width: 300px; z-index: 15; display: flex; flex-direction: column; gap: 10px;
+  padding: 10px; border-radius: 14px; background: var(--vidro); border: 1px solid var(--vidro-borda); box-shadow: var(--sombra);
+  backdrop-filter: blur(18px) saturate(1.3); color: var(--card-text);
+}
+body.foco .painel { display: none; opacity: 0; transform: translateX(-14px); pointer-events: none; }
+.painel .abas { display: flex; background: color-mix(in srgb, var(--card-text) 6%, transparent); }
+.painel .abas button { color: color-mix(in srgb, var(--card-text) 65%, transparent); padding: 6px 8px; }
+.painel .abas button:hover { color: var(--card-text); }
+.painel .aba { flex: 1; min-height: 0; overflow: auto; margin: 0 -4px; padding: 0 4px; }
+.conta { font-size: 11px; opacity: .8; }
+.sumario { font-size: 13px; }
+.sumario .item { display: flex; align-items: baseline; gap: 6px; padding: 5px 8px; border-radius: 8px; cursor: pointer; line-height: 1.3; }
+.sumario .item:hover { background: color-mix(in srgb, var(--card-text) 8%, transparent); }
+.sumario .item.atual { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.sumario .item .t { flex: 1; }
+.sumario .item .p { font-size: 11px; opacity: .55; font-variant-numeric: tabular-nums; }
+.sumario .abre { width: 16px; flex: none; text-align: center; opacity: .6; font-size: 10px; cursor: pointer; transition: transform .18s var(--suave); }
+.sumario .abre.fechado { transform: rotate(-90deg); }
+.sumario .filhos { margin-left: 14px; }
+.sumario .filhos.fechado { display: none; }
+.vazio-painel { color: color-mix(in srgb, var(--card-text) 60%, transparent); font-size: 12.5px; line-height: 1.5; padding: 10px 6px; }
+.miniaturas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; padding: 4px 2px 10px; }
+.mini { display: grid; gap: 4px; justify-items: center; cursor: pointer; font-size: 11px; color: color-mix(in srgb, var(--card-text) 65%, transparent); }
+.mini .img { width: 100%; background: #fff; border-radius: 3px; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); overflow: hidden; position: relative; }
+.mini .img canvas { display: block; width: 100%; height: 100%; }
+.mini .img .marcas { position: absolute; right: 3px; top: 3px; display: flex; gap: 2px; }
+.mini .img .marcas i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px #fff; }
+.mini.atual .img { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+body.noite .mini .img canvas { filter: invert(.9) hue-rotate(180deg); }
+.filtros { display: flex; gap: 6px; align-items: center; padding: 2px 4px 10px; flex-wrap: wrap; }
+.filtros button { width: 20px; height: 20px; border-radius: 50%; border: 2px solid transparent; background: var(--c); cursor: pointer; padding: 0; opacity: .45; }
+.filtros button.on { opacity: 1; border-color: var(--card-text); }
+.filtros .todos { width: auto; height: auto; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 12px; padding: 2px 8px; opacity: .7; }
+.filtros .todos.on { opacity: 1; background: color-mix(in srgb, var(--card-text) 10%, transparent); border-color: transparent; }
+.lista-anot { display: grid; gap: 8px; padding-bottom: 10px; }
+.anot { display: grid; gap: 5px; padding: 9px 10px 9px 13px; border-radius: 10px; cursor: pointer; position: relative; font-size: 12.5px; line-height: 1.42;
+  background: color-mix(in srgb, var(--card-text) 5%, transparent); }
+.anot:hover { background: color-mix(in srgb, var(--card-text) 10%, transparent); }
+.anot::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--c); }
+.anot .onde { font-size: 11px; opacity: .55; }
+.anot .trecho { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; font-style: italic; opacity: .9; }
+.anot .trecho.estilo-riscado { text-decoration: line-through; }
+.anot .trecho.estilo-sublinhado { text-decoration: underline; text-decoration-color: var(--c); }
+.anot .texto { white-space: pre-wrap; overflow-wrap: anywhere; }
+.anot .texto::before { content: "✎ "; opacity: .6; }
+
+/* ---------- busca ---------- */
+.busca {
+  position: fixed; top: 64px; right: 14px; z-index: 18; display: flex; align-items: center; gap: 2px; padding: 5px;
+  border-radius: 12px; background: var(--vidro); border: 1px solid var(--vidro-borda); box-shadow: var(--sombra);
+  backdrop-filter: blur(18px) saturate(1.3); color: var(--card-text);
+}
+.busca input { width: 250px; font: inherit; color: inherit; border: 0; background: none; padding: 6px 8px; outline: none; }
+.conta-busca { font-size: 12px; opacity: .7; min-width: 64px; text-align: right; padding-right: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.busca .ico { width: 28px; height: 28px; }
+.resultados {
+  position: absolute; right: 0; top: calc(100% + 8px); width: 420px; max-height: 60vh; overflow: auto; padding: 6px;
+  border-radius: 12px; background: var(--vidro); border: 1px solid var(--vidro-borda); box-shadow: var(--sombra); backdrop-filter: blur(18px);
+}
+.resultado { padding: 7px 9px; border-radius: 8px; font-size: 12.5px; line-height: 1.4; cursor: pointer; }
+.resultado:hover, .resultado.atual { background: color-mix(in srgb, var(--card-text) 9%, transparent); }
+.resultado .p { font-size: 11px; opacity: .55; margin-right: 6px; }
+.resultado mark { background: rgba(255, 150, 0, .45); color: inherit; border-radius: 2px; }
+
+/* ---------- bolha e menus ---------- */
+.bolha, .menu {
+  position: fixed; z-index: 30; display: flex; align-items: center; gap: 2px; padding: 4px;
+  border-radius: 12px; background: var(--vidro); border: 1px solid var(--vidro-borda); box-shadow: var(--sombra);
+  backdrop-filter: blur(18px) saturate(1.3); color: var(--card-text);
+}
+/* A bolha só entra com movimento: ao sumir ela já está vazia. */
+.bolha { animation: surgir .16s var(--suave); }
+@keyframes surgir { from { opacity: 0; transform: translateY(4px); } }
+.bolha .sep { width: 1px; align-self: stretch; margin: 4px 3px; background: var(--vidro-borda); }
+.bolha .cor { width: 24px; height: 24px; border-radius: 50%; border: 0; background: none; padding: 0; cursor: pointer; display: grid; place-items: center; }
+.bolha .cor i { width: 16px; height: 16px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15); transition: transform .1s; }
+.bolha .cor:hover i { transform: scale(1.18); }
+.bolha .cor.on i { box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--c); }
+.bolha .ico { width: 30px; height: 30px; }
+.bolha .puxar { cursor: grab; width: auto; padding: 0 9px 0 6px; gap: 4px; display: flex; font: inherit; font-size: 12.5px; font-weight: 600; }
+.bolha .puxar:active { cursor: grabbing; }
+.menu { flex-direction: column; align-items: stretch; min-width: 240px; padding: 6px; }
+.menu button {
+  display: flex; align-items: center; gap: 10px; text-align: left; border: 0; background: none; color: inherit; font: inherit; font-size: 13px;
+  padding: 8px 10px; border-radius: 8px; cursor: pointer;
+}
+.menu button:hover { background: color-mix(in srgb, var(--card-text) 10%, transparent); }
+.menu button.on { color: var(--accent); }
+.menu button small { margin-left: auto; opacity: .55; font-size: 11.5px; }
+.menu .sep { height: 1px; margin: 4px 6px; background: var(--vidro-borda); }
+
+/* ---------- estante ---------- */
+.estante { position: fixed; inset: 0; z-index: 25; display: grid; place-items: center; padding: 70px 30px 30px; background: color-mix(in srgb, var(--frame) 35%, transparent); backdrop-filter: blur(6px); }
+body.sem-doc .estante { background: none; backdrop-filter: none; }
+.estante-caixa {
+  width: min(1040px, 100%); max-height: 100%; overflow: auto; padding: 26px 28px; border-radius: 18px;
+  background: var(--vidro); border: 1px solid var(--vidro-borda); box-shadow: var(--sombra); backdrop-filter: blur(18px) saturate(1.3); color: var(--card-text);
+}
+.estante-topo .linha { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.estante-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 18px; }
+.estante h1 { margin: 0 0 6px; font-size: 22px; }
+.estante .hint { color: color-mix(in srgb, var(--card-text) 62%, transparent); margin: 0; max-width: 560px; }
+.recentes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 18px; }
+.livro { display: grid; gap: 7px; cursor: pointer; position: relative; }
+.livro .capa {
+  aspect-ratio: 3 / 4; border-radius: 6px; background: #fff center top / cover no-repeat; box-shadow: 0 6px 18px rgba(0, 0, 0, .3);
+  transition: transform .24s var(--suave), box-shadow .24s ease-out; position: relative; overflow: hidden;
+}
+.livro:hover .capa { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0, 0, 0, .36); }
+.livro .capa .barra-lida { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: rgba(0, 0, 0, .18); }
+.livro .capa .barra-lida i { display: block; height: 100%; background: var(--accent); }
+.livro .nome { font-size: 13px; font-weight: 600; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.livro .info { font-size: 11.5px; color: color-mix(in srgb, var(--card-text) 58%, transparent); }
+.livro.sumiu { opacity: .45; }
+.livro .tirar, .livro .guardar { position: absolute; right: 6px; top: 6px; width: 24px; height: 24px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: rgba(0, 0, 0, .55); color: #fff; cursor: pointer; opacity: 0; padding: 0; }
+.livro .guardar { right: auto; left: 6px; }
+.livro:hover :is(.tirar, .guardar), .livro :is(.tirar, .guardar):focus-visible { opacity: 1; }
+.livro .tirar:hover, .livro .guardar:hover { background: var(--accent); color: var(--accent-text); }
+.livro .tags { font-size: 11px; font-weight: 600; margin-top: -3px; color: color-mix(in srgb, var(--accent) 75%, var(--card-text)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.livro.primeiro .capa { outline: 2.5px solid var(--accent); outline-offset: 3px; }
+.atalhos { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--vidro-borda); display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 18px;
+  font-size: 12px; color: color-mix(in srgb, var(--card-text) 65%, transparent); }
+.atalhos kbd { font: inherit; font-size: 11px; padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, var(--card-text) 10%, transparent); color: var(--card-text); }
+.estante .vazio-painel { grid-column: 1 / -1; text-align: center; padding: 30px 0 10px; }
+/* Botões e seletor dentro da estante seguem as cores do cartão (o tema pode ser claro). */
+:is(.estante, .ficha, .parar) .btn { display: inline-flex; align-items: center; gap: 6px; color: var(--card-text); border-color: var(--vidro-borda); background: color-mix(in srgb, var(--card-text) 7%, transparent); }
+:is(.estante, .ficha, .parar) .btn:hover { background: color-mix(in srgb, var(--card-text) 13%, transparent); }
+:is(.estante, .ficha, .parar) .btn.ghost { background: transparent; }
+:is(.estante, .ficha, .parar) .btn.ghost:hover { background: color-mix(in srgb, var(--card-text) 9%, transparent); }
+:is(.estante, .ficha, .parar) .btn.primary { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+:is(.estante, .ficha, .parar) .btn.danger { background: transparent; color: var(--danger); border-color: color-mix(in srgb, var(--danger) 45%, transparent); }
+:is(.estante, .ficha, .parar) .btn.danger:hover { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+.estante .seg { background: color-mix(in srgb, var(--card-text) 7%, transparent); }
+.estante .seg button { color: color-mix(in srgb, var(--card-text) 65%, transparent); padding: 5px 12px; }
+.estante .seg button:hover { color: var(--card-text); }
+.estante .seg button.on { background: var(--accent); color: var(--accent-text); }
+
+/* ---------- coleções ---------- */
+.colecoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 18px; }
+.colecoes .colecao-chip {
+  display: inline-flex; align-items: center; gap: 7px; height: 32px; max-width: 260px; padding: 0 13px; border-radius: 16px; cursor: pointer;
+  border: 1px solid var(--vidro-borda); background: color-mix(in srgb, var(--card-text) 6%, transparent); color: var(--card-text);
+  font: inherit; font-size: 13px; font-weight: 600; transition: transform .12s, background .12s;
+}
+.colecoes .colecao-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.colecoes .colecao-chip small { font-size: 11px; opacity: .6; }
+.colecoes .colecao-chip:hover { background: color-mix(in srgb, var(--card-text) 12%, transparent); }
+.colecoes .colecao-chip.on { background: var(--accent); color: var(--accent-text); border-color: transparent; }
+.colecoes .colecao-chip.on small { opacity: .85; }
+.colecoes .colecao-chip.nova { border-style: dashed; background: none; font-weight: 500; color: color-mix(in srgb, var(--card-text) 75%, transparent); }
+.colecoes .colecao-chip.nova:hover { color: var(--card-text); border-color: var(--accent); }
+/* Arrastando um livro: as coleções viram alvos. */
+.colecoes.recebendo .colecao-chip:not(.nova):not([data-colecao=""]) { outline: 1.5px dashed color-mix(in srgb, var(--accent) 75%, transparent); outline-offset: 2px; }
+.colecoes .colecao-chip.alvo { background: var(--accent); color: var(--accent-text); transform: scale(1.07); }
+.colecoes .chip-campo {
+  height: 32px; width: 200px; padding: 0 13px; border-radius: 16px; outline: none; border: 1.5px solid var(--accent);
+  background: color-mix(in srgb, var(--card-text) 8%, transparent); color: var(--card-text); font: inherit; font-size: 13px;
+}
+.colecoes .ordem { margin-left: auto; }
+.colecao-barra {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; margin: -6px 0 20px; padding: 12px 14px;
+  border-radius: 12px; background: color-mix(in srgb, var(--card-text) 5%, transparent);
+}
+.colecao-nome { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.colecao-barra h2 { margin: 0; font-size: 18px; cursor: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.colecao-barra .renomear {
+  width: 300px; max-width: 100%; padding: 2px 8px; border-radius: 8px; outline: none; border: 1.5px solid var(--accent);
+  background: transparent; color: var(--card-text); font: inherit; font-size: 18px; font-weight: 700;
+}
+.conta-colecao { font-size: 12px; white-space: nowrap; color: color-mix(in srgb, var(--card-text) 58%, transparent); }
+.colecao-barra .linha { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.colecao-barra .btn { padding: 6px 12px; font-size: 12.5px; }
+.colecao-barra .pergunta { font-size: 12.5px; color: color-mix(in srgb, var(--card-text) 80%, transparent); }
+
+/* ---------- avisos ---------- */
+.carregando { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 26; display: flex; align-items: center; gap: 12px; padding: 14px 20px;
+  border-radius: 14px; background: var(--vidro); box-shadow: var(--sombra); color: var(--card-text); backdrop-filter: blur(18px); }
+.giro { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid color-mix(in srgb, var(--card-text) 25%, transparent); border-top-color: var(--accent); animation: girar .8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+.aviso { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 40; padding: 10px 16px; border-radius: 12px; max-width: 70vw;
+  background: var(--vidro); border: 1px solid var(--vidro-borda); box-shadow: var(--sombra); color: var(--card-text); backdrop-filter: blur(18px); font-size: 13px; }
+.aviso.erro { border-color: color-mix(in srgb, var(--danger) 60%, transparent); }
+.dica { position: fixed; z-index: 50; pointer-events: none; padding: 5px 9px; border-radius: 8px; font-size: 12px; white-space: nowrap;
+  background: color-mix(in srgb, var(--card) 94%, #000); color: var(--card-text); box-shadow: 0 4px 14px rgba(0, 0, 0, .3); }
+.senha { position: fixed; inset: 0; z-index: 45; display: grid; place-items: center; background: rgba(0, 0, 0, .25); }
+.senha-caixa { width: 360px; padding: 20px; border-radius: 16px; background: var(--vidro); box-shadow: var(--sombra); backdrop-filter: blur(18px); color: var(--card-text); display: grid; gap: 12px; }
+.senha-caixa h2 { margin: 0; font-size: 17px; }
+.senha-caixa .hint { margin: 0; color: color-mix(in srgb, var(--card-text) 65%, transparent); }
+.senha-caixa input { font: inherit; color: inherit; background: color-mix(in srgb, var(--card-text) 7%, transparent); border: 1px solid var(--vidro-borda); border-radius: 10px; padding: 9px 10px; outline: none; }
+.senha-caixa input:focus { border-color: var(--accent); }
+.senha-caixa .linha { display: flex; justify-content: flex-end; gap: 8px; }
+.soltar { position: fixed; inset: 12px; z-index: 60; border-radius: 18px; border: 3px dashed var(--accent); display: grid; place-items: center; pointer-events: none;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 20px; font-weight: 600; color: var(--frame-text); }
+.pagina.sobre-grifo .textLayer span { cursor: pointer; }
+.mesa.puxando, .mesa.puxando * { cursor: crosshair !important; }
+
+/* ---------- tempo de leitura (estante) ---------- */
+.estante .tempo { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; margin: 0 0 18px; }
+.tempo .stat { display: flex; flex-direction: column; justify-content: center; gap: 2px; min-width: 120px; padding: 10px 14px; border-radius: 12px;
+  background: color-mix(in srgb, var(--card-text) 5%, transparent); font-variant-numeric: tabular-nums; }
+.tempo .stat b { font-size: 20px; font-weight: 650; line-height: 1.1; }
+.tempo .stat span { font-size: 11.5px; color: color-mix(in srgb, var(--card-text) 60%, transparent); }
+.tempo .stat.hoje { min-width: 190px; }
+.tempo .stat.hoje.batida b { color: var(--accent); }
+.tempo .meta-barra { height: 5px; margin: 5px 0 2px; border-radius: 3px; background: color-mix(in srgb, var(--card-text) 12%, transparent); overflow: hidden; }
+.tempo .meta-barra i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+.tempo .meta-linha { font-size: 12px; display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+.tempo .campo-meta { width: 64px; }
+.link { border: 0; background: none; padding: 0; font: inherit; font-size: 11.5px; cursor: pointer; color: color-mix(in srgb, var(--accent) 80%, var(--card-text)); text-align: left; }
+.link:hover { text-decoration: underline; }
+.tempo .stat.graf { flex: 1 1 200px; min-width: 180px; }
+.dias { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 44px; }
+.dias .dia { flex: 1; height: 100%; display: flex; align-items: flex-end; border-radius: 3px; background: color-mix(in srgb, var(--card-text) 5%, transparent); }
+.dias .dia i { display: block; width: 100%; border-radius: 3px; background: color-mix(in srgb, var(--accent) 60%, transparent); }
+.dias .dia i.batida { background: var(--accent); }
+.dias .dia:last-of-type { outline: 1px solid color-mix(in srgb, var(--card-text) 25%, transparent); outline-offset: 1px; }
+.dias .linha-meta { position: absolute; left: 0; right: 0; border-top: 1px dashed color-mix(in srgb, var(--card-text) 45%, transparent); pointer-events: none; }
+:is(.tempo, .ficha, .parar) input:not([type=file]), .ficha select, .ficha textarea {
+  font: inherit; font-size: 13px; color: var(--card-text); background: color-mix(in srgb, var(--card-text) 7%, transparent);
+  border: 1px solid var(--vidro-borda); border-radius: 8px; padding: 6px 9px; outline: none; min-width: 0;
+}
+:is(.tempo, .ficha, .parar) :is(input, select, textarea):focus { border-color: var(--accent); }
+.ficha select option { background: var(--card); color: var(--card-text); }
+
+/* ---------- abas de status ---------- */
+.abas-status { display: flex; flex-wrap: wrap; gap: 2px; margin: 0 0 14px; border-bottom: 1px solid var(--vidro-borda); }
+.abas-status button { border: 0; background: none; color: color-mix(in srgb, var(--card-text) 62%, transparent); font: inherit; font-size: 13.5px; font-weight: 600;
+  padding: 8px 12px; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; border-radius: 8px 8px 0 0; }
+.abas-status button:hover { color: var(--card-text); }
+.abas-status button.on { color: var(--card-text); border-bottom-color: var(--accent); }
+.abas-status button small { font-size: 11px; opacity: .65; margin-left: 5px; font-variant-numeric: tabular-nums; }
+.abas-status.recebendo button:not(:last-child) { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.abas-status button.alvo { background: var(--accent); color: var(--accent-text); }
+
+/* ---------- livros físicos na grade ---------- */
+.livro .capa.gerada { display: flex; }
+.livro .capa .gen, .ficha .capa .gen { position: absolute; inset: 0; padding: 12px 11px 14px; display: flex; flex-direction: column; justify-content: flex-end; gap: 4px; color: #fff; }
+.capa .gen b { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-size: 19px; line-height: 1.08; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 1px 6px rgba(0, 0, 0, .35); }
+.capa .gen small { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; opacity: .85; }
+.livro .selo { position: absolute; left: 6px; bottom: 9px; padding: 1px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
+  background: rgba(0, 0, 0, .55); color: #fff; }
+.livro.fisico .capa .gen { padding-bottom: 28px; }
+.livro .detalhes, .livro .ler { position: absolute; top: 34px; width: 24px; height: 24px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: rgba(0, 0, 0, .55); color: #fff; cursor: pointer; opacity: 0; padding: 0; }
+.livro .detalhes { left: 6px; }
+.livro .ler { right: 6px; }
+.livro:hover :is(.detalhes, .ler), .livro :is(.detalhes, .ler):focus-visible { opacity: 1; }
+.livro .detalhes:hover, .livro .ler:hover { background: var(--accent); color: var(--accent-text); }
+.livro:not(:has(.tirar)) .ler { top: 6px; }
+.livro.lendo-agora .capa { outline: 2.5px solid var(--accent); outline-offset: 3px; }
+.livro.lendo-agora .info::before { content: "● "; color: var(--accent); }
+.livro .st { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; margin-top: -3px; color: color-mix(in srgb, var(--card-text) 55%, transparent); }
+.livro .st-lendo { color: var(--accent); }
+
+/* ---------- cronômetro (barra) ---------- */
+.barra .crono { gap: 2px; }
+.crono.ligado { padding: 0 2px 0 4px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 16%, transparent); }
+.crono-livro { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 12.5px; cursor: pointer; }
+.crono-livro:hover { background: color-mix(in srgb, var(--card-text) 10%, transparent); }
+.crono-livro .nome { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .85; }
+.crono-livro .tempo { font-weight: 700; font-variant-numeric: tabular-nums; min-width: 38px; text-align: right; white-space: nowrap; }
+.crono.ligado:not(.pausado) .crono-livro .tempo::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--accent); vertical-align: 1px; animation: pulsar 1.6s ease-in-out infinite; }
+.crono.pausado .crono-livro .tempo { opacity: .6; }
+@keyframes pulsar { 50% { opacity: .3; } }
+
+@media (max-width: 1100px) { .crono-livro .nome { display: none; } }
+
+.parar { position: fixed; z-index: 30; width: 300px; display: grid; gap: 10px; padding: 14px; border-radius: 14px; background: var(--vidro); border: 1px solid var(--vidro-borda);
+  box-shadow: var(--sombra); backdrop-filter: blur(18px) saturate(1.3); color: var(--card-text); }
+.parar h3 { margin: 0; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.parar .linha { display: flex; align-items: center; gap: 6px; }
+.parar .espaco { flex: 1; }
+.parar .btn { padding: 6px 10px; font-size: 12.5px; }
+.campo { display: grid; gap: 4px; font-size: 12px; color: color-mix(in srgb, var(--card-text) 68%, transparent); }
+.campo :is(input, select, textarea) { color: var(--card-text); }
+.com-unidade { display: flex; align-items: center; gap: 6px; color: var(--card-text); font-size: 13px; }
+.com-unidade input { width: 90px; }
+
+/* ---------- ficha do livro ---------- */
+.ficha { position: fixed; inset: 0; z-index: 35; display: grid; place-items: center; padding: 30px; background: rgba(0, 0, 0, .3); }
+.ficha-caixa { width: min(720px, 100%); max-height: 100%; overflow: auto; display: grid; gap: 18px; padding: 22px 24px; border-radius: 18px;
+  background: var(--vidro); border: 1px solid var(--vidro-borda); box-shadow: var(--sombra); backdrop-filter: blur(22px) saturate(1.3); color: var(--card-text); }
+.ficha-topo { display: grid; grid-template-columns: 150px 1fr; gap: 22px; }
+.ficha-capa { display: grid; gap: 6px; align-content: start; }
+.ficha .capa { position: relative; aspect-ratio: 3 / 4; border-radius: 6px; overflow: hidden; background: #fff center / cover no-repeat; box-shadow: 0 6px 18px rgba(0, 0, 0, .3); }
+.ficha .capa[title] { cursor: pointer; }
+.ficha .capa-botoes { display: flex; gap: 12px; justify-content: center; }
+.ficha-campos { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.ficha h2 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: color-mix(in srgb, var(--card-text) 55%, transparent); }
+.ficha .nome-pdf { font-size: 17px; font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
+.ficha [name=titulo] { font-size: 16px; font-weight: 650; }
+.linha-campos { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.linha-campos .campo { flex: 1 1 110px; }
+.linha-campos [name=paginas] { width: 100%; }
+.campo .valor { font-size: 14px; color: var(--card-text); padding: 6px 0; }
+.passo { display: flex; align-items: center; gap: 2px; }
+.passo input { width: 74px; text-align: center; }
+.passo .ico { width: 28px; height: 28px; color: var(--card-text); }
+.ficha textarea { resize: vertical; min-height: 80px; line-height: 1.45; }
+.ficha-tempo { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--vidro-borda); }
+.ficha-tempo-topo { display: flex; align-items: baseline; justify-content: space-between; }
+.ficha-tempo h3 { margin: 0; font-size: 14px; }
+.ficha-tempo .total { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent); }
+.registrar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: color-mix(in srgb, var(--card-text) 70%, transparent); }
+.registrar span { margin-right: 4px; }
+.registrar [name=minutos] { width: 72px; }
+.registrar [name=ate] { width: 100px; }
+.registrar .btn { padding: 6px 12px; font-size: 12.5px; }
+.sessoes { display: grid; gap: 2px; max-height: 220px; overflow: auto; }
+.sessoes .vazio-painel { text-align: left; padding: 4px 0; }
+.sessao { display: grid; grid-template-columns: 150px 80px 1fr 26px; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.sessao:hover { background: color-mix(in srgb, var(--card-text) 6%, transparent); }
+.sessao .quando { color: color-mix(in srgb, var(--card-text) 70%, transparent); }
+.sessao .pags { color: color-mix(in srgb, var(--card-text) 58%, transparent); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sessao .ico { width: 24px; height: 24px; opacity: 0; color: var(--card-text); }
+.sessao:hover .ico, .sessao .ico:focus-visible { opacity: .8; }
+.ficha-rodape { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ficha-rodape .linha { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ficha-rodape .pergunta { font-size: 12.5px; }
+.ficha .btn { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 620px) { .ficha-topo { grid-template-columns: 1fr; } .ficha-capa { max-width: 150px; } .sessao { grid-template-columns: 1fr auto 26px; } .sessao .pags { display: none; } }
+
+/* ---------- aparecer e sumir ----------
+   O que flutua entra e sai com um movimento curto, só de opacidade e transform (não refazem o layout).
+   Ao sumir, a peça para de receber cliques na hora. Quem esmaece é a própria peça de vidro, e não a
+   camada escura em volta: com opacidade no pai, o desfoque do vidro "pula" no fim. */
+:is(.menu, .painel, .busca, .parar, .aviso, .carregando, .estante, .senha-caixa, .ficha-caixa) {
+  transition: opacity .18s ease-out, transform .22s var(--suave), display .22s allow-discrete;
+}
+:is(.senha, .ficha) { transition: background-color .2s ease-out, display .22s allow-discrete; }
+.estante-caixa { transition: transform .24s var(--suave); }
+:is(.dica, .soltar) { transition: opacity .12s ease-out, display .12s allow-discrete; }
+
+:is(.menu, .painel, .busca, .parar, .aviso, .carregando, .estante, .dica, .soltar)[hidden], [hidden] > :is(.senha-caixa, .ficha-caixa) { opacity: 0; }
+:is(.menu, .painel, .busca, .parar, .aviso, .carregando, .estante, .senha, .ficha)[hidden] { pointer-events: none; }
+:is(.senha, .ficha)[hidden] { background-color: transparent; }
+:is(.menu, .parar)[hidden], [hidden] > :is(.senha-caixa, .ficha-caixa, .estante-caixa) { transform: translateY(8px); }
+.painel[hidden] { transform: translateX(-14px); }
+.busca[hidden] { transform: translateY(-8px); }
+.aviso[hidden] { transform: translate(-50%, 10px); }
+
+@starting-style {
+  :is(.menu, .painel, .busca, .parar, .aviso, .carregando, .estante, .senha-caixa, .ficha-caixa, .dica, .soltar) { opacity: 0; }
+  :is(.senha, .ficha) { background-color: transparent; }
+  :is(.menu, .parar, .senha-caixa, .ficha-caixa, .estante-caixa) { transform: translateY(8px); }
+  .painel { transform: translateX(-14px); }
+  .busca { transform: translateY(-8px); }
+  .aviso { transform: translate(-50%, 10px); }
+}
+
+/* "Efeitos de animação" desligados no Windows: tudo no lugar, sem movimento (o giro de "Abrindo…" fica). */
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: .01ms !important; }
+  :not(.giro), ::before, ::after { animation: none !important; }
+}

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; connect-src 'self' data: blob:">
+  <title>Leitor do Vitral</title>
+  <link rel="stylesheet" href="../shared/base.css">
+  <link rel="stylesheet" href="leitor.css">
+  <script type="module" src="leitor.mjs"></script>
+</head>
+<body class="sem-doc">
+  <!-- A mesa: ocupa a janela toda. As páginas, grifos, setas e notas ficam no "mundo", que anda e
+       muda de zoom por cima dela. -->
+  <main id="mesa" class="mesa" aria-label="Mesa de leitura">
+    <div id="mundo" class="mundo">
+      <div id="folhas" class="folhas"></div>
+      <svg id="setas" class="setas" aria-hidden="true"></svg>
+      <div id="notas" class="notas"></div>
+      <svg id="seta-viva" class="setas viva" aria-hidden="true"></svg>
+    </div>
+  </main>
+
+  <!-- Barra de cima (é por ela que a janela se arrasta). -->
+  <header id="barra" class="barra">
+    <div class="grupo">
+      <span class="pegador" title="Arraste para mover a janela (duplo clique: maximizar)"><span class="logo"></span></span>
+      <button class="ico" id="bPainel" data-dica="Painel: sumário, páginas e anotações (F9)"></button>
+      <button class="ico" id="bEstante" data-dica="Estante: livros, coleções e tempo de leitura (Ctrl+O)"></button>
+    </div>
+    <!-- Cronômetro da sessão de leitura (cronometro.mjs): vale para o PDF aberto e para livros físicos. -->
+    <div class="grupo crono" id="crono"></div>
+    <div class="titulo" id="titulo">Leitor do Vitral</div>
+    <div class="grupo so-doc">
+      <button class="ico" id="bAnt" data-dica="Página anterior"></button>
+      <label class="pagina-campo" data-dica="Ir para a página (Ctrl+G)"><input id="campoPagina" type="text" inputmode="numeric" autocomplete="off" spellcheck="false"><span id="totalPaginas">/ 0</span></label>
+      <button class="ico" id="bProx" data-dica="Próxima página"></button>
+    </div>
+    <div class="grupo so-doc">
+      <button class="ico" id="bMenos" data-dica="Diminuir (Ctrl −)"></button>
+      <button class="zoom" id="bZoom" data-dica="Zoom: clique para 100% (Ctrl+1)">100%</button>
+      <button class="ico" id="bMais" data-dica="Aumentar (Ctrl +)"></button>
+      <button class="ico" id="bLargura" data-dica="Ajustar à largura (Ctrl+2)"></button>
+      <button class="ico" id="bPaginaInteira" data-dica="Página inteira (Ctrl+0)"></button>
+    </div>
+    <div class="grupo so-doc">
+      <button class="ico" id="bModo" data-dica="Mão: arrastar em qualquer lugar (H). Seleção (V)"></button>
+      <button class="ico" id="bBusca" data-dica="Procurar (Ctrl+F)"></button>
+      <button class="ico" id="bLeitura" data-dica="Cor da página: normal, sépia ou noite"></button>
+      <button class="ico" id="bExportar" data-dica="Exportar e mais"></button>
+      <button class="ico" id="bFoco" data-dica="Modo foco: só a leitura (F11)"></button>
+    </div>
+    <div class="grupo janela">
+      <button class="ico" id="bMin" data-dica="Minimizar"></button>
+      <button class="ico" id="bMax" data-dica="Maximizar"></button>
+      <button class="ico fechar" id="bFechar" data-dica="Fechar (Ctrl+W)"></button>
+    </div>
+  </header>
+
+  <!-- Painel da esquerda. -->
+  <aside id="painel" class="painel" hidden>
+    <div class="seg abas" role="tablist">
+      <button data-aba="sumario" class="on">Sumário</button>
+      <button data-aba="paginas">Páginas</button>
+      <button data-aba="anotacoes">Anotações <span id="contaAnot" class="conta"></span></button>
+    </div>
+    <div class="aba" data-aba="sumario"><div id="sumario" class="sumario"></div></div>
+    <div class="aba" data-aba="paginas" hidden><div id="miniaturas" class="miniaturas"></div></div>
+    <div class="aba" data-aba="anotacoes" hidden>
+      <div class="filtros" id="filtros"></div>
+      <div id="listaAnot" class="lista-anot"></div>
+    </div>
+  </aside>
+
+  <!-- Busca. -->
+  <div id="busca" class="busca" hidden>
+    <input id="campoBusca" type="text" placeholder="Procurar no PDF" autocomplete="off" spellcheck="false">
+    <span id="contaBusca" class="conta-busca"></span>
+    <button class="ico" id="bBuscaAnt" data-dica="Anterior (Shift+Enter)"></button>
+    <button class="ico" id="bBuscaProx" data-dica="Próximo (Enter)"></button>
+    <button class="ico" id="bBuscaLista" data-dica="Ver todos os resultados"></button>
+    <button class="ico" id="bBuscaFechar" data-dica="Fechar (Esc)"></button>
+    <div id="resultados" class="resultados" hidden></div>
+  </div>
+
+  <!-- Menu que aparece sobre um trecho selecionado, um grifo, uma nota ou uma seta. -->
+  <div id="bolha" class="bolha" hidden></div>
+  <!-- Menus (exportar, cor da página). -->
+  <div id="menu" class="menu" hidden></div>
+
+  <!-- Estante: abrir um PDF, os recentes e as coleções (estante.mjs). -->
+  <section id="estante" class="estante" hidden>
+    <div class="estante-caixa">
+      <div class="estante-topo">
+        <div>
+          <h1>Estante</h1>
+          <p class="hint">PDFs e livros de papel juntos. Abra um PDF ou arraste um para cá; os livros físicos você cadastra e marca a página. Grifos, notas, coleções e o tempo de leitura ficam salvos no Vitral, sem mexer nos arquivos.</p>
+        </div>
+        <div class="linha">
+          <button class="btn" id="bFisico">Livro físico…</button>
+          <button class="btn primary" id="bAbrir">Abrir PDF…</button>
+        </div>
+      </div>
+      <!-- Tempo lido: hoje (com a meta), 7 dias, sequência, total e os últimos 14 dias. -->
+      <div id="tempo" class="tempo"></div>
+      <!-- Status: lendo, quero ler, concluídos, pausados, abandonados, todos. -->
+      <nav id="abasStatus" class="abas-status" role="tablist" aria-label="Status"></nav>
+      <!-- Coleções: Todos, as do usuário (ex.: Estudos) e "Nova coleção"; ordem à direita. -->
+      <nav id="colecoes" class="colecoes" aria-label="Coleções"></nav>
+      <div id="colecaoBarra" class="colecao-barra" hidden></div>
+      <div id="recentes" class="recentes"></div>
+      <div class="atalhos" id="atalhos"></div>
+    </div>
+  </section>
+
+  <!-- Ficha de um livro (ficha.mjs): dados, página, status, notas e as sessões de leitura. -->
+  <div id="ficha" class="ficha" hidden><form class="ficha-caixa" id="fichaForm" autocomplete="off"></form></div>
+  <!-- Parar o cronômetro: quanto tempo e em que página parou. -->
+  <form id="parar" class="parar" hidden autocomplete="off"></form>
+
+  <div id="carregando" class="carregando" hidden><span class="giro"></span><span id="carregandoTexto">Abrindo…</span></div>
+  <div id="senha" class="senha" hidden>
+    <form class="senha-caixa" id="senhaForm">
+      <h2>PDF protegido</h2>
+      <p class="hint" id="senhaTexto">Este PDF pede uma senha para abrir.</p>
+      <input id="senhaCampo" type="password" autocomplete="off">
+      <div class="linha"><button type="button" class="btn ghost" id="senhaCancelar">Cancelar</button><button class="btn primary">Abrir</button></div>
+    </form>
+  </div>
+  <div id="aviso" class="aviso" role="status" hidden></div>
+  <div id="dica" class="dica" hidden></div>
+  <div id="soltar" class="soltar" hidden><div>Solte o PDF para abrir</div></div>
+</body>
+</html>

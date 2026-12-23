@@ -1,0 +1,51 @@
+{
+  "name": "Noite estrelada",
+  "clock24": true,
+  "wallpaper": {
+    "projectFile": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\wallpaper_engine\\projects\\defaultprojects\\deep_space\\project.json",
+    "title": "Deep Space",
+    "preview": "C:\\Program Files (x86)\\Steam\\steamapps\\common\\wallpaper_engine\\projects\\defaultprojects\\deep_space\\preview.jpg"
+  },
+  "monitor": "",
+  "rainmeter": {
+    "mode": "none",
+    "layout": ""
+  },
+  "colors": {
+    "accent": "#b75ff2",
+    "glass": "#1d0826",
+    "glassAlpha": 130,
+    "text": "#f4f4fa",
+    "card": "#0d0d14",
+    "cardText": "#e8e8f4"
+  },
+  "fonts": {
+    "text": "Segoe UI Variable Display",
+    "clock": "Consolas"
+  },
+  "widgets": {
+    "Painel": true,
+    "Lateral": true,
+    "Relogio": true,
+    "Calendario": true,
+    "Saudacao": true,
+    "Galeria": true,
+    "Player": true
+  },
+  "boxes": {
+    "iconSize": "medio"
+  },
+  "desktopSizes": {
+    "all": 100,
+    "elements": {}
+  },
+  "widgetPositions": {},
+  "searchUrl": "https://www.google.com",
+  "links": [
+    {
+      "name": "YouTube",
+      "url": "https://www.youtube.com/"
+    }
+  ],
+  "userName": "Você"
+}

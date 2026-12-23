@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' vfile: data:; media-src 'self' vfile:; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>Vitral</title>
+  <link rel="stylesheet" href="shared/base.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand"><span class="logo"></span>Vitral</div>
+    <div class="chips" id="chips"></div>
+    <span class="browser-btn">
+      <button class="btn ghost small" id="btnBrowser" title="Abrir o navegador do Vitral (LibreWolf)">Navegador</button>
+      <button class="btn ghost small" id="btnBrowserSettings" title="Personalizar o navegador">⚙</button>
+    </span>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <h2>Temas</h2>
+        <button class="btn ghost small" id="btnNew">+ Novo</button>
+      </div>
+      <ul class="theme-list" id="themeList"></ul>
+      <button class="profile-chip" id="profileChip" title="Nome e foto da saudação">
+        <span class="avatar" id="pcAvatar"></span>
+        <span class="pc-info"><b id="pcName"></b><small>Editar perfil</small></span>
+      </button>
+    </aside>
+
+    <main class="main">
+      <section class="preview-wrap">
+        <div class="preview" id="preview">
+          <div class="pv-bg" id="pvBg"></div>
+          <div class="pv pv-panel" data-w="Painel" data-ar="Painel"></div>
+          <div class="pv pv-side" data-w="Lateral" data-ar="Lateral" id="pvSide"></div>
+          <div class="pv pv-clock" data-w="Relogio" data-ar="Relogio"><b id="pvTime">00:00</b><span id="pvDate"></span></div>
+          <div class="pv pv-cal" data-w="Calendario" data-ar="Calendario"><b id="pvMonth"></b><i></i><div class="pv-days" id="pvDays"></div></div>
+          <div class="pv pv-hi" data-w="Saudacao" data-ar="Saudacao"><span class="pill"><em id="pvName"></em><u id="pvInitial"></u></span><b id="pvHi"></b></div>
+          <div class="pv pv-gal" data-w="Galeria" data-ar="Galeria"><i></i><i></i><i></i><i></i></div>
+          <div class="pv pv-player" data-w="Player" data-ar="Player"><i class="disc"></i><b id="pvTrack">Nada tocando</b><span id="pvArtist"></span></div>
+          <div class="pv-boxes" id="pvBoxes"></div>
+          <div class="pv-sis" id="pvSis" hidden><div class="pv-sis-painel" id="pvSisPanel"><b>Desempenho</b></div></div>
+          <div class="ar-guide x" id="arGuideX" hidden></div>
+          <div class="ar-guide y" id="arGuideY" hidden></div>
+          <div class="ar-frame" id="arFrame" hidden><span class="ar-tag" id="arTag"></span><span class="ar-handle" id="arHandle" title="Arraste para mudar o tamanho"></span></div>
+        </div>
+      </section>
+
+      <section class="editor">
+        <nav class="tabs" id="tabs">
+          <button data-tab="geral" class="on">Geral</button>
+          <button data-tab="papel">Papel de parede</button>
+          <button data-tab="cores">Cores</button>
+          <button data-tab="widgets">Widgets</button>
+          <button data-tab="atalhos">Atalhos</button>
+          <button data-tab="caixas">Caixas</button>
+          <button data-tab="arrumar">Arrumar</button>
+          <button data-tab="telas">Telas</button>
+          <button data-tab="perfil">Perfil</button>
+        </nav>
+
+        <div class="tab on" data-tab="geral">
+          <div class="grid2">
+            <label>Nome do tema<input id="fName" type="text"></label>
+            <label>Relógio
+              <select id="fClock"><option value="24">24 horas</option><option value="12">12 horas</option></select>
+            </label>
+            <label class="wide">Página da lupa (barra lateral)<input id="fSearch" type="text"></label>
+            <label class="wide">Pasta das imagens da galeria
+              <span class="row"><input id="fGallery" type="text"><button class="btn ghost" id="btnGallery">Escolher…</button></span>
+            </label>
+            <div class="wide gal-funcs">
+              <span>O que cada imagem da galeria faz ao ser clicada</span>
+              <div class="gal-func-grid" id="galFuncs"></div>
+              <label class="toggle">Abrir as tarefas do dia sozinho na primeira vez do dia<input type="checkbox" id="fTasksAuto"></label>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab" data-tab="papel">
+          <div class="row between">
+            <p class="hint" id="weHint">Escolha um papel de parede do seu Wallpaper Engine.</p>
+          </div>
+          <div class="row wp-targets">
+            <span class="hint">Escolhendo para</span>
+            <div class="seg" id="wpTargets"></div>
+          </div>
+          <div class="wp-grid" id="wpGrid"></div>
+        </div>
+
+        <div class="tab" data-tab="cores">
+          <div class="colors">
+            <label class="color">Destaque<input id="cAccent" type="color"></label>
+            <label class="color">Vidro<input id="cGlass" type="color"></label>
+            <label class="range">Transparência do vidro<input id="cAlpha" type="range" min="0" max="200"><output id="cAlphaOut"></output></label>
+            <label class="color">Texto sobre o vidro<input id="cText" type="color"></label>
+            <label class="color">Cartão do calendário<input id="cCard" type="color"></label>
+            <label class="color">Texto do cartão<input id="cCardText" type="color"></label>
+          </div>
+          <div class="presets" id="presets"></div>
+        </div>
+
+        <div class="tab" data-tab="widgets">
+          <div class="row between">
+            <label class="inline">Widgets
+              <select id="fMode">
+                <option value="none">Widgets do Vitral</option>
+                <option value="layout">Um layout que já existe no Rainmeter</option>
+              </select>
+            </label>
+            <label class="inline" id="layoutPick">Layout<select id="fLayout"></select></label>
+          </div>
+          <div class="toggles" id="toggles"></div>
+        </div>
+
+        <div class="tab" data-tab="telas">
+          <p class="hint">Com mais de um monitor, a tela principal fica como está e cada tela extra ganha o painel do sistema, no mesmo lugar e tamanho do painel de vidro. Vale ao aplicar o tema.</p>
+          <div class="list" id="screenList"></div>
+          <h4 class="section-title">Blocos do painel do sistema</h4>
+          <div class="toggles" id="screenBlocks"></div>
+          <h4 class="section-title">GIF ou vídeo</h4>
+          <div class="screen-media surface">
+            <div class="screen-media-pv" id="smPreview"></div>
+            <div class="screen-media-info">
+              <b id="smName">Nenhum escolhido</b>
+              <p class="hint">Fica num bloco próprio, embaixo da placa de vídeo, rodando em loop e sem som. GIF, imagem, MP4 ou WebM.</p>
+              <div class="row">
+                <button class="btn" id="smPick">Escolher…</button>
+                <button class="btn danger" id="smRemove">Remover</button>
+                <button class="btn ghost" id="smArrange">Arrumar os blocos</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="tab" data-tab="atalhos">
+          <p class="hint">Sites da barra lateral, de cima para baixo.</p>
+          <div class="list" id="linkList"></div>
+          <button class="btn ghost" id="btnAddLink">+ Atalho</button>
+        </div>
+
+        <div class="tab" data-tab="caixas">
+          <p class="hint">As caixas valem para todos os temas e mudam na hora. Apagar uma caixa nunca apaga arquivos.</p>
+          <div class="box-icons surface">
+            <div class="box-icons-ctl">
+              <label class="range">
+                <span class="range-head">Tamanho dos ícones neste tema <output id="fIconSizeOut" for="fIconSize"></output></span>
+                <input type="range" id="fIconSize" step="1" list="iconMarks" aria-describedby="iconSizeHint">
+              </label>
+              <datalist id="iconMarks"></datalist>
+              <p class="hint" id="iconSizeHint">É do tema: muda nas caixas ao aplicá-lo.</p>
+            </div>
+            <div class="box-icons-demo" id="iconDemo" aria-hidden="true"></div>
+          </div>
+          <div class="list" id="boxList"></div>
+          <button class="btn ghost" id="btnAddBox">+ Nova caixa</button>
+        </div>
+
+        <div class="tab" data-tab="arrumar">
+          <div class="seg ar-target" id="arTarget" role="group" aria-label="Qual tela arrumar">
+            <button data-t="principal" class="on">Tela principal</button>
+            <button data-t="telas">Outras telas</button>
+          </div>
+          <div class="arrange ar-sis" id="arSis">
+            <section class="ar-card surface">
+              <div class="ar-head">
+                <b id="arsName">Nada selecionado</b>
+                <button class="btn ghost small" id="arsReset" title="Lugar e tamanho padrão deste bloco">Voltar ao padrão</button>
+              </div>
+              <p class="hint" id="arsWhat">Clique num bloco do painel do sistema, na prévia.</p>
+            </section>
+            <section class="ar-card surface">
+              <div class="ar-head"><b>Painel do sistema</b></div>
+              <p class="hint">Os blocos ligados e o GIF ou vídeo ficam na aba Telas. O painel em si segue o lugar e o tamanho do painel de vidro da tela principal.</p>
+              <div class="row">
+                <button class="btn ghost small" id="arsResetAll">Organização original</button>
+              </div>
+            </section>
+          </div>
+          <div class="arrange ar-main" id="arMain">
+            <section class="ar-card surface" id="arSelected">
+              <div class="ar-head">
+                <b id="arName">Nada selecionado</b>
+                <button class="btn ghost small" id="arReset" title="Tamanho e lugar padrão deste elemento">Voltar ao padrão</button>
+              </div>
+              <label class="range">
+                <span class="range-head">Tamanho <output id="arSizeOut" for="arSize"></output></span>
+                <input type="range" id="arSize" step="1" aria-describedby="arWhat">
+              </label>
+              <p class="hint" id="arWhat">Clique num widget ou numa caixa, na prévia.</p>
+            </section>
+            <section class="ar-card surface">
+              <div class="ar-head"><b>Tudo</b></div>
+              <label class="range">
+                <span class="range-head">Tamanho de todos os elementos <output id="arAllOut" for="arAll"></output></span>
+                <input type="range" id="arAll" step="1">
+              </label>
+              <div class="row">
+                <button class="btn ghost small" id="arResetPos">Lugares originais</button>
+                <button class="btn ghost small" id="arResetSizes">Tamanhos originais</button>
+              </div>
+            </section>
+          </div>
+          <p class="hint ar-help" id="arHelp">Na prévia, arraste um widget para mudar o lugar dele e o círculo do canto para mudar o tamanho. Ele encaixa nas bordas e no meio dos outros (segure Alt para soltar). Com um elemento selecionado, as setas movem (Shift: mais longe) e + e − mudam o tamanho. As caixas ficam sempre no topo: só o tamanho muda. Use <strong>Aplicar tema</strong> para levar para a área de trabalho.</p>
+        </div>
+
+        <div class="tab" data-tab="perfil">
+          <div class="perfil">
+            <div class="avatar-edit">
+              <div class="avatar-frame" id="avFrame">
+                <span id="avInitial"></span>
+                <img id="avImg" alt="" draggable="false">
+              </div>
+              <div class="crop-tools hide" id="cropTools">
+                <input type="range" id="avZoom" min="1" max="4" step="0.01" value="1" aria-label="Aproximar a foto">
+                <p class="hint">Arraste a foto para enquadrar. A rodinha do mouse aproxima.</p>
+                <div class="row">
+                  <button class="btn ghost" id="btnCropCancel">Cancelar</button>
+                  <button class="btn primary" id="btnCropSave">Usar esta foto</button>
+                </div>
+              </div>
+              <div class="row" id="photoActions">
+                <button class="btn" id="btnPhoto">Escolher foto…</button>
+                <button class="btn danger" id="btnPhotoRemove">Remover</button>
+              </div>
+            </div>
+            <div class="perfil-fields">
+              <label>Seu nome<input id="pName" type="text" maxlength="40" placeholder="Você"></label>
+              <p class="hint">O perfil vale para todos os temas e muda na hora na área de trabalho, sem precisar aplicar o tema. Clicar no seu nome, na saudação da área de trabalho, também abre esta aba.</p>
+              <div class="pill-preview" id="pillPreview">
+                <span class="pp-pill"><em id="ppName"></em><span class="avatar small" id="ppAvatar"></span></span>
+                <b id="ppHi"></b>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="actions">
+        <div class="log" id="log"></div>
+        <button class="btn danger" id="btnDelete">Excluir</button>
+        <button class="btn ghost" id="btnSave">Salvar</button>
+        <button class="btn primary" id="btnApply">Aplicar tema</button>
+      </footer>
+    </main>
+  </div>
+
+  <script src="desktopLayout.js"></script>
+  <script src="boxesView.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "vitral",
+  "version": "0.1.0",
+  "description": "Gerenciador de temas para o Windows (protótipo)",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/**/*.test.*\""
+  },
+  "devDependencies": {
+    "electron": "^45.6.1"
+  },
+  "dependencies": {
+    "koffi": "^3.4.0"
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "name": "Vidro claro",
+  "clock24": true,
+  "wallpaper": null,
+  "monitor": "",
+  "rainmeter": {
+    "mode": "none",
+    "layout": ""
+  },
+  "colors": {
+    "accent": "#3fbf8f",
+    "glass": "#eafff6",
+    "glassAlpha": 70,
+    "text": "#123329",
+    "card": "#123329",
+    "cardText": "#e6fff4"
+  },
+  "fonts": {
+    "text": "Segoe UI Variable Display",
+    "clock": "Consolas"
+  },
+  "widgets": {
+    "Painel": true,
+    "Lateral": true,
+    "Relogio": true,
+    "Calendario": true,
+    "Saudacao": true,
+    "Galeria": true,
+    "Player": true
+  },
+  "boxes": {
+    "iconSize": "medio"
+  },
+  "desktopSizes": {
+    "all": 100,
+    "elements": {}
+  },
+  "widgetPositions": {},
+  "screens": {
+    "blocks": {
+      "cpu": true,
+      "gpu": true,
+      "ram": true,
+      "disco": true,
+      "midia": false,
+      "rede": true
+    },
+    "byDisplay": {},
+    "grid": {},
+    "media": null
+  },
+  "searchUrl": "https://www.google.com",
+  "links": [
+    {
+      "name": "YouTube",
+      "url": "https://www.youtube.com/"
+    }
+  ],
+  "userName": "Você"
+}

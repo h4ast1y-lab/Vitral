@@ -1,0 +1,111 @@
+/* Janela "Navegador do Vitral". O painel usa a linguagem das janelas do Vitral (shared/base.css);
+   a prévia usa as cores que o LibreWolf ganha do tema (--lw-*, mandadas pelo processo principal). */
+:root {
+  --lw-frame: #2a2a33;
+  --lw-frame-text: #f1f0f7;
+  --lw-card: #1c1c22;
+  --lw-card-text: #ffffff;
+  --lw-field: #141418;
+  --lw-font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+body { display: flex; flex-direction: column; font-size: 13px; user-select: none; }
+button { font: inherit; color: inherit; }
+.layout { flex: 1; min-height: 0; display: flex; }
+
+/* ---------- prévia ---------- */
+.preview {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 28px;
+  background: radial-gradient(70% 60% at 30% 20%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%);
+}
+.window {
+  flex: 1; max-height: 620px; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--radius-l);
+  font-family: var(--lw-font); box-shadow: 0 24px 70px rgba(0, 0, 0, .5); border: 1px solid var(--line);
+}
+.tabs-row {
+  height: 40px; flex: none; display: flex; align-items: flex-end; gap: 4px; padding: 0 0 0 8px;
+  background: var(--lw-frame); color: var(--lw-frame-text);
+}
+.tab {
+  display: flex; align-items: center; gap: 8px; width: 190px; height: 32px; padding: 0 8px 0 10px;
+  border-radius: 9px 9px 0 0; color: color-mix(in srgb, var(--lw-frame-text) 78%, transparent);
+}
+.tab.on { background: var(--lw-card); color: var(--lw-card-text); box-shadow: inset 0 2px 0 var(--accent); }
+.tab .fav { width: 14px; height: 14px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 70%, transparent); flex: none; }
+.tab .name { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tab .x { opacity: .6; }
+.plus { align-self: center; padding: 0 10px; font-size: 18px; opacity: .8; }
+.winbtns { margin-left: auto; align-self: stretch; display: flex; }
+.winbtns i { width: 44px; position: relative; }
+.winbtns i::after { content: ""; position: absolute; left: 17px; top: 15px; width: 10px; height: 10px; border: 1px solid currentColor; opacity: .7; }
+.winbtns i:first-child::after { height: 0; border-width: 1px 0 0; top: 20px; }
+body.pill .tabs-row { align-items: center; }
+body.pill .tab { height: 28px; border-radius: 999px; }
+body.pill .tab.on { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 12px color-mix(in srgb, var(--accent) 35%, transparent); }
+.bar {
+  height: 42px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 10px;
+  background: var(--lw-card); color: var(--lw-card-text);
+}
+.ico { width: 28px; text-align: center; font-size: 16px; opacity: .85; }
+.address {
+  flex: 1; height: 30px; display: flex; align-items: center; padding: 0 12px; border-radius: var(--radius);
+  background: var(--lw-field); color: color-mix(in srgb, var(--lw-card-text) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lw-card-text) 10%, transparent);
+}
+body.compact .tabs-row { height: 34px; }
+body.compact .tab { height: 28px; }
+body.compact .bar { height: 36px; }
+body.compact .address { height: 26px; }
+
+.start {
+  position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  isolation: isolate; overflow: hidden; color: var(--lw-frame-text);
+  background:
+    radial-gradient(1100px 620px at 50% -10%, color-mix(in srgb, var(--accent) 34%, transparent), transparent 70%),
+    color-mix(in srgb, var(--lw-frame) 45%, var(--lw-card));
+}
+.start > .bg { position: absolute; inset: calc(var(--blur, 0px) * -2); z-index: -1; background-size: cover; background-position: center; filter: blur(var(--blur, 0)); }
+.start > .bg::after { content: ""; position: absolute; inset: 0; background: rgba(0, 0, 0, var(--dim, .35)); }
+body:not(.has-bg) .start > .bg { display: none; }
+body.has-bg .start { color: #fff; background: var(--lw-card); }
+.start h1 { margin: 0; font-size: 34px; font-weight: 300; letter-spacing: .3px; }
+body.has-bg .start h1 { text-shadow: 0 2px 18px rgba(0, 0, 0, .45); }
+.search {
+  width: min(560px, 80%); height: 46px; display: flex; align-items: center; padding: 0 18px; border-radius: var(--radius-xl);
+  background: color-mix(in srgb, var(--lw-card) 90%, transparent); color: color-mix(in srgb, var(--lw-card-text) 65%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lw-card-text) 14%, transparent); box-shadow: 0 10px 34px rgba(0, 0, 0, .25);
+}
+body.has-bg .search { background: color-mix(in srgb, var(--lw-card) 72%, transparent); backdrop-filter: blur(14px); }
+.marks { display: flex; gap: 22px; margin-top: 18px; }
+.marks span { display: grid; justify-items: center; gap: 8px; font-size: 12px; }
+.marks i {
+  width: 56px; height: 56px; border-radius: var(--radius-xl); display: grid; place-items: center; font-style: normal; font-size: 20px;
+  background: color-mix(in srgb, var(--lw-card) 90%, transparent); box-shadow: 0 6px 22px rgba(0, 0, 0, .22); position: relative;
+}
+.marks span:not(.add) i::after { content: ""; width: 26px; height: 26px; border-radius: 50%; background: color-mix(in srgb, var(--accent) 75%, transparent); }
+.marks .add i { color: color-mix(in srgb, var(--lw-card-text) 50%, transparent); }
+body.has-bg .marks span { text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
+.caption { margin: 0; text-align: center; font-size: 12px; color: var(--muted); }
+
+/* ---------- painel ---------- */
+.panel { width: 360px; flex: none; overflow: auto; padding: 16px 20px 24px; border-left: 1px solid var(--line); }
+.panel > .hint:first-child { margin-bottom: 14px; }
+.panel .section-title { margin-top: 22px; }
+.status { margin: 0 0 10px; line-height: 1.45; }
+.error { margin: 0 0 10px; color: var(--danger); line-height: 1.4; }
+.progress { height: 6px; border-radius: 6px; background: var(--surface-2); overflow: hidden; margin: 0 0 12px; }
+/* A barra cresce por transform (sem refazer o layout a cada passo) e emenda um passo no outro. */
+.progress i { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .35s linear; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.more { margin-top: 10px; font-size: 12px; }
+.more summary { cursor: pointer; color: var(--muted); }
+.more .link { display: block; margin: 8px 0 0; }
+.pending { margin: 10px 0 0; padding: 10px 12px; border-radius: var(--radius); font-size: 12px; line-height: 1.4; background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.seg { display: flex; margin-bottom: 8px; }
+.seg button { padding: 6px 4px; font-size: 12px; }
+.field { margin: 10px 0; font-size: 12.5px; color: var(--text); }
+.field input[type=text] { padding: 6px 10px; }
+.check { display: flex; gap: 8px; align-items: flex-start; margin: 9px 0; font-size: 12.5px; line-height: 1.35; color: var(--text); }
+.check input { margin: 1px 0 0; }
+.check small { display: block; color: var(--muted); font-size: 11.5px; }
+.ext-name { font-weight: 600; }
+.ext-tag { margin-left: 6px; font-style: normal; font-size: 11px; color: var(--accent); }

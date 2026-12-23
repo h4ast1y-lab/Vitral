@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ateliê de Escrita</title>
+<!-- As fontes de escrita vêm do Google Fonts; sem internet, a página usa as do Windows. A letra da
+     interface é a do tema ativo do Vitral (atelie.js). -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,700;1,7..72,400&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,700;1,8..60,400&family=EB+Garamond:ital,wght@0,400;0,700;1,400&family=Lora:ital,wght@0,400;0,700;1,400&family=Crimson+Pro:ital,wght@0,400;0,700;1,400&family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&display=swap">
+<link rel="stylesheet" href="atelie.css">
+</head>
+<body>
+
+<!-- Como no Word: barra de título (acesso rápido, nome do texto), guias e a faixa de opções da guia escolhida. -->
+<header class="top" id="hdr">
+  <div class="top-in gut">
+    <span class="logo" title="Ateliê de Escrita"></span>
+    <div class="rapido">
+      <button class="tb" id="salvarBtn" title="Salvar (Ctrl+S). O Ateliê também salva sozinho." aria-label="Salvar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/></svg></button>
+      <button class="tb" data-cmd="undo" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button class="tb" data-cmd="redo" title="Refazer (Ctrl+Y)" aria-label="Refazer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+    </div>
+    <div class="titulo"><span class="doc-name" id="docName" title="Texto aberto"></span><span class="status" id="status" aria-live="polite">Carregando…</span></div>
+  </div>
+  <nav class="tabs gut" role="tablist" aria-label="Guias">
+    <button class="arquivo" id="arquivoBtn" aria-haspopup="menu" aria-expanded="false">Arquivo</button>
+    <button role="tab" id="tab-inicio" data-rib="inicio" aria-selected="true" aria-controls="rib-inicio">Página Inicial</button>
+    <button role="tab" id="tab-inserir" data-rib="inserir" aria-selected="false" aria-controls="rib-inserir">Inserir</button>
+    <button role="tab" id="tab-layout" data-rib="layout" aria-selected="false" aria-controls="rib-layout">Layout</button>
+    <button role="tab" id="tab-revisao" data-rib="revisao" aria-selected="false" aria-controls="rib-revisao">Revisão</button>
+    <button role="tab" id="tab-estudo" data-rib="estudo" aria-selected="false" aria-controls="rib-estudo">Estudo</button>
+    <button role="tab" id="tab-exibir" data-rib="exibir" aria-selected="false" aria-controls="rib-exibir">Exibir</button>
+    <button role="tab" id="tab-biblioteca" aria-selected="false" aria-controls="view-biblioteca">Cadernos</button>
+  </nav>
+</header>
+
+<section id="view-escrever">
+  <div class="toolbar-wrap gut" id="toolbar">
+    <div class="rib" id="rib-inicio" role="tabpanel" aria-labelledby="tab-inicio">
+      <div class="rg " role="group" aria-label="Fonte"><div class="rg-c">
+        <div class="rg-l"><select class="tsel" id="fontSel" title="Fonte" aria-label="Fonte">
+          <optgroup label="Do Word">
+            <option>Calibri</option><option>Cambria</option><option>Times New Roman</option><option>Arial</option><option>Georgia</option><option>Verdana</option>
+          </optgroup>
+          <optgroup label="De leitura">
+            <option value="Literata">Literata</option>
+        <option value="Source Serif 4">Source Serif</option>
+        <option value="EB Garamond">EB Garamond</option>
+        <option value="Lora">Lora</option>
+        <option value="Crimson Pro">Crimson Pro</option>
+        <option value="Atkinson Hyperlegible">Atkinson (sem serifa)</option>
+          </optgroup>
+        </select>
+          <select class="tsel" id="sizeSel" title="Tamanho da fonte, em pontos" aria-label="Tamanho da fonte"><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option>13</option><option>14</option><option>16</option><option>18</option><option>20</option><option>22</option><option>24</option><option>26</option><option>28</option><option>36</option><option>48</option><option>72</option></select>
+          <button class="tb txt" id="sizeUp" title="Aumentar a fonte" aria-label="Aumentar a fonte">A<sup>▴</sup></button>
+          <button class="tb txt" id="sizeDown" title="Diminuir a fonte" aria-label="Diminuir a fonte"><small>A</small><sup>▾</sup></button></div>
+        <div class="rg-l"><button class="tb txt" data-cmd="bold" title="Negrito (Ctrl+B)" aria-label="Negrito" aria-pressed="false"><b>N</b></button>
+          <button class="tb txt" data-cmd="italic" title="Itálico (Ctrl+I)" aria-label="Itálico" aria-pressed="false"><i style="font-family:Georgia,serif">I</i></button>
+          <button class="tb txt" data-cmd="underline" title="Sublinhado (Ctrl+U)" aria-label="Sublinhado" aria-pressed="false"><u>S</u></button>
+          <button class="tb txt" data-cmd="strikeThrough" title="Tachado (Ctrl+Shift+X)" aria-label="Tachado" aria-pressed="false"><s>T</s></button>
+          <span class="sep"></span>
+          <span class="cor2"><button class="tb cor" id="reBtn" title="Realce do texto" aria-label="Realce do texto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="m9 13-3 5h6l1-2M9 13l7-9 4 3-7 9z"/></svg></button><button class="tb seta" id="reMais" title="Realce do texto: escolher a cor" aria-label="Realce do texto: escolher a cor" aria-haspopup="menu">▾</button></span><span class="cor2"><button class="tb cor" id="corBtn" title="Cor da fonte" aria-label="Cor da fonte"><b>A</b></button><button class="tb seta" id="corMais" title="Cor da fonte: escolher a cor" aria-label="Cor da fonte: escolher a cor" aria-haspopup="menu">▾</button></span><button class="tb" data-cmd="removeFormat" title="Limpar a formatação do trecho selecionado" aria-label="Limpar formatação"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5h11M11.5 5 9 15M4 20h16"/><path d="m15 11 5 5M20 11l-5 5"/></svg></button><button class="tb txt" id="padraoBtn" title="Usar esta fonte e este tamanho como padrão em todos os textos" style="font-size:12px;font-weight:500">Padrão</button></div>
+      </div><span class="rg-n" aria-hidden="true">Fonte</span></div>
+      <div class="rg " role="group" aria-label="Parágrafo"><div class="rg-c">
+        <div class="rg-l"><button class="tb" data-cmd="insertUnorderedList" title="Lista com marcadores (Ctrl+Shift+8)" aria-label="Lista com marcadores" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg></button>
+          <button class="tb" data-cmd="insertOrderedList" title="Lista numerada (Ctrl+Shift+7)" aria-label="Lista numerada" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 5h1.5v4M3.6 9h3.2M3.5 14.2c.4-.8 2.8-.9 2.8.6 0 1.2-2.8 2-2.8 3.2h3"/></svg></button>
+          <span class="sep"></span>
+          <button class="tb" data-cmd="outdent" title="Diminuir recuo" aria-label="Diminuir recuo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11 6h9M11 12h9M4 18h16M4 6h0"/><path d="m7 9-3 3 3 3"/></svg></button>
+          <button class="tb" data-cmd="indent" title="Aumentar recuo" aria-label="Aumentar recuo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11 6h9M11 12h9M4 18h16"/><path d="m4 9 3 3-3 3"/></svg></button></div>
+        <div class="rg-l"><button class="tb" data-cmd="justifyLeft" title="Alinhar à esquerda" aria-label="Alinhar à esquerda" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></svg></button>
+          <button class="tb" data-cmd="justifyCenter" title="Centralizar" aria-label="Centralizar" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M7 10h10M4 14h16M7 18h10"/></svg></button>
+          <button class="tb" data-cmd="justifyRight" title="Alinhar à direita" aria-label="Alinhar à direita" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M10 10h10M4 14h16M10 18h10"/></svg></button>
+          <button class="tb" data-cmd="justifyFull" title="Justificar" aria-label="Justificar" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg></button></div>
+      </div><span class="rg-n" aria-hidden="true">Parágrafo</span></div>
+      <div class="rg rg-est" role="group" aria-label="Estilos"><div class="rg-c">
+        <div class="estilos" id="estilos"><button class="est" data-cmd="estilo" data-val="p" title="Normal (Ctrl+Alt+0)" aria-pressed="false"><span class="est-a est-p">AaBbCc</span><span class="est-n">Normal</span></button><button class="est" data-cmd="estilo" data-val="h1" title="Título 1 (Ctrl+Alt+1)" aria-pressed="false"><span class="est-a est-h1">AaBbCc</span><span class="est-n">Título 1</span></button><button class="est" data-cmd="estilo" data-val="h2" title="Título 2 (Ctrl+Alt+2)" aria-pressed="false"><span class="est-a est-h2">AaBbCc</span><span class="est-n">Título 2</span></button><button class="est" data-cmd="estilo" data-val="h3" title="Título 3 (Ctrl+Alt+3)" aria-pressed="false"><span class="est-a est-h3">AaBbCc</span><span class="est-n">Título 3</span></button><button class="est" data-cmd="estilo" data-val="blockquote" title="Citação" aria-pressed="false"><span class="est-a est-blockquote">AaBbCc</span><span class="est-n">Citação</span></button></div>
+      </div><span class="rg-n" aria-hidden="true">Estilos</span></div>
+      <div class="rg " role="group" aria-label="Edição"><div class="rg-c">
+        <div class="rg-v"><button class="tb lbl" id="findBtn" title="Localizar (Ctrl+F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6"/><path d="m20 20-4.5-4.5"/></svg>Localizar</button><button class="tb lbl" id="replBtn" title="Substituir (Ctrl+H)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h11l-3-3M20 17H9l3 3"/></svg>Substituir</button></div>
+      </div><span class="rg-n" aria-hidden="true">Edição</span></div>
+    </div>
+    <div class="rib" id="rib-inserir" role="tabpanel" aria-labelledby="tab-inserir" hidden>
+      <div class="rg " role="group" aria-label="Links"><div class="rg-c">
+        <button class="rb" data-cmd="link" title="Link (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><span>Link</span></button>
+      </div><span class="rg-n" aria-hidden="true">Links</span></div>
+      <div class="rg " role="group" aria-label="Texto"><div class="rg-c">
+        <button class="rb" data-cmd="quote" title="Citação em bloco"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 17.5c-.9-1-1.5-2.2-1.5-3.9 0-3 2-5.6 5-6.9l.7 1.1C6.6 9.3 6 11 5.9 12.2c.4-.2.9-.3 1.4-.3 1.6 0 2.8 1.2 2.8 2.8S8.8 17.6 7.1 17.6c-.8 0-1.6-.1-2.1-.1zm9.5 0c-.9-1-1.5-2.2-1.5-3.9 0-3 2-5.6 5-6.9l.7 1.1c-2.6 1.5-3.2 3.2-3.3 4.4.4-.2.9-.3 1.4-.3 1.6 0 2.8 1.2 2.8 2.8s-1.3 2.9-3 2.9c-.8 0-1.6-.1-2.1-.1z"/></svg><span>Citação</span></button>
+        <button class="rb" data-cmd="insertHorizontalRule" title="Linha horizontal (separador)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16M4 19h16" opacity=".45"/><path d="M3 12h18"/></svg><span>Separador</span></button>
+      </div><span class="rg-n" aria-hidden="true">Texto</span></div>
+      <div class="rg " role="group" aria-label="Listas"><div class="rg-c">
+        <button class="rb" data-cmd="insertUnorderedList" title="Lista com marcadores (Ctrl+Shift+8)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/></svg><span>Marcadores</span></button>
+        <button class="rb" data-cmd="insertOrderedList" title="Lista numerada (Ctrl+Shift+7)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 6h10M10 12h10M10 18h10"/><path d="M4 5h1.5v4M3.6 9h3.2M3.5 14.2c.4-.8 2.8-.9 2.8.6 0 1.2-2.8 2-2.8 3.2h3"/></svg><span>Numeração</span></button>
+      </div><span class="rg-n" aria-hidden="true">Listas</span></div>
+    </div>
+    <div class="rib" id="rib-layout" role="tabpanel" aria-labelledby="tab-layout" hidden>
+      <div class="rg " role="group" aria-label="Configurar página"><div class="rg-c">
+        <label class="campo">Margens <select class="tsel" id="margemSel"><option value="96">Normal (2,5 cm)</option><option value="48">Estreita (1,27 cm)</option><option value="72">Moderada (1,9 cm)</option><option value="144">Larga (3,8 cm)</option></select></label>
+      </div><span class="rg-n" aria-hidden="true">Configurar página</span></div>
+      <div class="rg " role="group" aria-label="Parágrafo"><div class="rg-c">
+        <div class="rg-v"><label class="campo">Entre linhas <select class="tsel" id="linhaSel"><option value="1.2">Simples</option><option value="1.38">1,15</option><option value="1.72">1,5 (padrão)</option><option value="2.4">Duplo</option></select></label><button class="tb lbl" id="firstIndentBtn" title="Recuo de primeira linha em todos os parágrafos" aria-pressed="false"><span style="font-size:12px">¶⇥</span>Recuo de 1ª linha</button></div>
+        <div class="rg-v"><button class="tb lbl" data-cmd="outdent" title="Diminuir recuo" aria-label="Diminuir recuo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11 6h9M11 12h9M4 18h16M4 6h0"/><path d="m7 9-3 3 3 3"/></svg>Diminuir recuo</button><button class="tb lbl" data-cmd="indent" title="Aumentar recuo" aria-label="Aumentar recuo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M11 6h9M11 12h9M4 18h16"/><path d="m4 9 3 3-3 3"/></svg>Aumentar recuo</button></div>
+      </div><span class="rg-n" aria-hidden="true">Parágrafo</span></div>
+    </div>
+    <div class="rib" id="rib-revisao" role="tabpanel" aria-labelledby="tab-revisao" hidden>
+      <div class="rg " role="group" aria-label="Revisão de texto"><div class="rg-c">
+        <button class="rb" id="reviewBtn" title="Confere ortografia, gramática e pontuação com o Corretor do Vitral, no computador, sem IA. Nada muda sem você aceitar."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15 7.5 5 11 15M5.2 12h4.6"/><path d="m11 18 3 3 6-8"/></svg><span>Ortografia e<br>gramática</span></button>
+        <button class="rb" id="repBtn" title="Marca as palavras que voltam muitas vezes em pouco espaço. Nada muda no texto."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><span>Repetições</span></button>
+      </div><span class="rg-n" aria-hidden="true">Revisão de texto</span></div>
+    </div>
+    <div class="rib" id="rib-estudo" role="tabpanel" aria-labelledby="tab-estudo" hidden>
+      <div class="rg ficha" role="group" aria-label="Ficha do texto"><div class="rg-c">
+        <div class="rg-v"><label class="campo">Tipo <select id="fTipo" aria-label="Tipo do texto"></select></label><label class="campo">Caderno <input id="fCaderno" list="cadernosList" maxlength="60" placeholder="Sem caderno" aria-label="Caderno" spellcheck="false"></label></div>
+      </div><span class="rg-n" aria-hidden="true">Ficha do texto</span></div>
+      <div class="rg ficha" role="group" aria-label="Livro da Estante"><div class="rg-c">
+        <label class="campo">Livro <select id="fLivro" aria-label="Livro da Estante"></select></label>
+        <button class="rb" id="fAbrir" hidden title="Abre este livro no Leitor de PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/></svg><span>Abrir no<br>Leitor</span></button>
+        <button class="rb" id="fGrifos" hidden title="Põe no fim do texto os grifos e as notas que você fez neste PDF no Leitor (só os que ainda não vieram)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 14-3 6h6l1-2M9 14l8-10 4 3-8 11z"/></svg><span>Trazer grifos<br>e notas</span></button>
+      </div><span class="rg-n" aria-hidden="true">Livro da Estante</span></div>
+    </div>
+    <div class="rib" id="rib-exibir" role="tabpanel" aria-labelledby="tab-exibir" hidden>
+      <div class="rg " role="group" aria-label="Modos"><div class="rg-c">
+        <button class="rb" id="readCurrent" title="Ler o texto sem as ferramentas"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/></svg><span>Modo de<br>leitura</span></button>
+        <button class="rb" id="focusBtn" aria-pressed="false" title="Modo foco (Ctrl+Shift+F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Foco</span></button>
+      </div><span class="rg-n" aria-hidden="true">Modos</span></div>
+      <div class="rg " role="group" aria-label="Mostrar"><div class="rg-c">
+        <button class="rb" id="latBtn" aria-pressed="true" title="Mostrar ou esconder a lista de textos (Ctrl+\)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="1.5"/><path d="M9 4v16"/></svg><span>Lista de<br>textos</span></button>
+        <button class="rb" id="reguaBtn" aria-pressed="true" title="Mostrar ou esconder a régua"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="19" height="8" rx="1"/><path d="M6.5 8v3M10.5 8v4M14.5 8v3M18 8v4"/></svg><span>Régua</span></button>
+        <button class="rb" id="themeBtn" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/></svg><span>Folha<br>branca</span></button>
+      </div><span class="rg-n" aria-hidden="true">Mostrar</span></div>
+      <div class="rg " role="group" aria-label="Zoom"><div class="rg-c">
+        <button class="rb" id="zoom100" title="Voltar ao tamanho normal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18H6z"/><path d="m10.500 10 2-1.500V16"/></svg><span>100%</span></button>
+      </div><span class="rg-n" aria-hidden="true">Zoom</span></div>
+    </div>
+  </div>
+
+  <div class="workspace gut" id="workspace">
+    <!-- Os textos, por caderno (Ctrl+\ mostra e esconde). -->
+    <aside class="lateral" id="lateral" aria-label="Seus textos">
+      <div class="lat-head">
+        <input class="search" id="latBusca" type="search" placeholder="Buscar nos textos" aria-label="Buscar nos textos">
+        <button class="btn sm primary" id="latNovo" aria-haspopup="menu" title="Texto novo (anotação, fichamento, resumo…)">+ Novo</button>
+      </div>
+      <div class="lat-lista" id="latLista"></div>
+    </aside>
+    <div class="mesa">
+      <div class="regua" id="regua" aria-hidden="true"></div>
+      <article class="sheet">
+        <div class="sheet-in">
+          <div class="sample-note" id="sampleNote" hidden>
+            <span>Texto de exemplo, com alguns erros de propósito para testar a revisão. Apague quando quiser.</span>
+            <button class="btn sm" id="clearSample">Começar em branco</button>
+          </div>
+          <div id="editor" contenteditable="true" spellcheck="true" lang="pt-BR" aria-label="Texto" role="textbox" aria-multiline="true"></div>
+        </div>
+      </article>
+    </div>
+    <aside class="panel" id="panel" hidden aria-label="Revisão">
+      <div class="panel-head">
+        <div class="panel-title"><h2>Revisão</h2><span class="sum" id="panelSum"></span><button class="linkbtn" id="closePanel">Limpar revisão</button><button class="icon-btn panel-toggle" id="panelToggle" aria-label="Recolher painel" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button></div>
+        <div class="progress" id="progress" hidden>
+          <div class="progress-row">
+            <div class="progress-label" id="progLabel"></div>
+            <button class="btn sm" id="stopBtn">Parar</button>
+          </div>
+          <div class="bar"><i></i></div>
+          <div class="phase" id="progPhase"></div>
+        </div>
+        <div class="filters" id="filters">
+          <button class="chip" data-f="fix" aria-pressed="true"><span class="dot" style="background:var(--fix)"></span>Ortografia <span class="n" id="nFix">0</span></button>
+          <button class="chip" data-f="obs" aria-pressed="true"><span class="dot" style="background:var(--obs)"></span>Gramática <span class="n" id="nObs">0</span></button>
+          <button class="chip" data-f="sty" aria-pressed="true"><span class="dot" style="background:var(--sty)"></span>Pontuação e estilo <span class="n" id="nSty">0</span></button>
+          <button class="chip" data-f="rep" aria-pressed="true" id="chipRep" hidden><span class="dot" style="background:var(--rep)"></span>Repetições <span class="n" id="nRep">0</span></button>
+        </div>
+        <div class="accept-row"><button class="btn sm primary" id="acceptAll" disabled title="Aplica a primeira sugestão de cada item à vista (os filtros acima escolhem quais). Palavras que só não estão no dicionário, como nomes, ficam para você decidir uma a uma.">Aceitar as sugestões</button></div>
+      </div>
+      <div class="panel-list" id="panelList"></div>
+    </aside>
+  </div>
+
+  <div class="footbar">
+    <div class="footbar-in gut">
+      <span id="paginas" title="Estimativa para folha A4"></span>
+      <span id="counts">0 palavras</span>
+      <span class="so-largo">Português (Brasil)</span>
+      <span class="grow"></span>
+      <div class="zoom"><button class="linkbtn" id="zoomMenos" title="Diminuir o zoom" aria-label="Diminuir o zoom">−</button><input type="range" id="zoom" min="50" max="200" step="10" value="100" aria-label="Zoom"><button class="linkbtn" id="zoomMais" title="Aumentar o zoom" aria-label="Aumentar o zoom">+</button><span id="zoomN">100%</span></div>
+      <input type="file" id="fileIn" accept=".docx,.md,.markdown,.txt,text/markdown,text/plain" multiple hidden>
+    </div>
+  </div>
+</section>
+
+<!-- CADERNOS (a antiga Biblioteca) -->
+<section id="view-biblioteca" role="tabpanel" aria-labelledby="tab-biblioteca" hidden>
+  <div class="lib gut">
+    <nav class="lib-side" aria-label="Cadernos">
+      <h2>Cadernos</h2>
+      <div id="cadList"></div>
+      <p class="hint">O caderno de um texto se escolhe na guia Estudo. ✎ renomeia um caderno em todos os textos.</p>
+    </nav>
+    <div class="lib-main">
+      <div class="lib-head">
+        <div><h2 id="libTitulo">Todos os textos</h2><p id="libSummary"></p></div>
+        <div class="lib-tools">
+          <input class="search" id="libSearch" type="search" placeholder="Buscar por título, trecho ou livro" aria-label="Buscar textos">
+          <select class="tsel" id="libSort" aria-label="Ordenar">
+            <option value="recent">Editados recentemente</option>
+            <option value="title">Título (A–Z)</option>
+            <option value="livro">Por livro</option>
+            <option value="long">Mais longos</option>
+            <option value="created">Criados recentemente</option>
+          </select>
+          <button class="btn primary" id="libNew" aria-haspopup="menu">+ Novo</button>
+        </div>
+      </div>
+      <div class="filters" id="libFilters"></div>
+      <div class="lib-grid" id="libGrid"></div>
+    </div>
+  </div>
+</section>
+
+<datalist id="cadernosList"></datalist>
+<!-- Menu de texto novo: o tipo escolhido traz um modelo e entra no caderno que está à vista. -->
+<div class="menu" id="novoMenu" role="menu" hidden></div>
+<div class="menu" id="arquivoMenu" role="menu" hidden>
+  <button role="menuitem" id="newDocBtn"><b>Novo</b><span>Anotação, fichamento, resumo ou texto em branco</span></button>
+  <button role="menuitem" id="goLib"><b>Cadernos</b><span>Todos os seus textos</span></button>
+  <button role="menuitem" id="importBtn"><b>Abrir arquivo</b><span>Word (.docx), .md ou .txt</span></button>
+  <button role="menuitem" id="docxBtn"><b>Salvar como Word</b><span>Arquivo .docx em qualquer pasta</span></button>
+  <button role="menuitem" id="exportBtn"><b>Salvar como Markdown</b><span>Arquivo .md, sem fontes nem cores</span></button>
+  <button role="menuitem" id="copyMdBtn"><b>Copiar como Markdown</b></button>
+  <button role="menuitem" id="printBtn"><b>Imprimir ou salvar em PDF</b><span>Ctrl+P</span></button>
+</div>
+<div class="menu cores" id="corMenu" role="menu" hidden></div>
+<div class="pop achar" id="achar" hidden role="dialog" aria-label="Localizar e substituir">
+  <div class="achar-l"><input id="acharIn" placeholder="Localizar" aria-label="Localizar" spellcheck="false"><span id="acharN" aria-live="polite"></span>
+    <button class="tb" id="acharAnt" title="Anterior (Shift+Enter)" aria-label="Anterior">↑</button><button class="tb" id="acharProx" title="Próximo (Enter)" aria-label="Próximo">↓</button><button class="tb" id="acharX" title="Fechar (Esc)" aria-label="Fechar">✕</button></div>
+  <div class="achar-l" id="substL"><input id="substIn" placeholder="Substituir por" aria-label="Substituir por" spellcheck="false"><button class="btn sm" id="substUm">Substituir</button><button class="btn sm" id="substTudo">Todas</button></div>
+</div>
+<div class="pop" id="linkPop" hidden>
+  <input id="linkIn" type="url" placeholder="https://…" aria-label="Endereço do link">
+  <button class="btn sm primary" id="linkOk">Aplicar</button>
+  <button class="btn sm" id="linkRm">Remover</button>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+<button class="focus-exit" id="focusExit">Sair do foco</button>
+
+<div class="reader" id="reader" hidden role="dialog" aria-modal="true" aria-labelledby="rdTitle">
+  <div class="rd-bar">
+    <div class="rd-bar-in gut">
+      <button class="btn sm" id="rdClose">← Voltar</button>
+      <span class="grow" id="rdBarTitle"></span>
+      <button class="icon-btn rd-size" id="rdMinus" title="Diminuir letra" aria-label="Diminuir letra" style="font-size:12px">A−</button>
+      <button class="icon-btn rd-size" id="rdPlus" title="Aumentar letra" aria-label="Aumentar letra" style="font-size:15px">A+</button>
+      <button class="btn sm primary" id="rdEdit">Editar</button>
+      <i class="rd-pg" id="rdPg"></i>
+    </div>
+  </div>
+  <article class="rd-body gut" lang="pt-BR">
+    <p class="rd-kicker" id="rdKicker"></p>
+    <h1 id="rdTitle"></h1>
+    <p class="rd-sub" id="rdSub"></p>
+    <div class="rd-text" id="rdText"></div>
+    <footer class="rd-end">
+      <span class="orn">⁂</span>
+      <div class="rd-nav"><button class="btn sm" id="rdPrev" hidden></button><span></span><button class="btn sm" id="rdNext" hidden></button></div>
+    </footer>
+  </article>
+</div>
+
+<script src="markdown.js"></script>
+<script src="docx.js"></script>
+<script src="estudo.js"></script>
+<script src="atelie.js"></script>
+</body>
+</html>
